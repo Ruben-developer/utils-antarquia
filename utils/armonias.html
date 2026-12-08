@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armonías — Utils Antarquía</title>
+<meta name="description" content="Genera armonías de color por teoría del color: complementario, análogo, triádico y más. Indica roles y porcentajes HSL.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,4 92,27 92,73 50,96 8,73 8,27' fill='%23ffc800'/%3E%3Cpolygon points='50,14 84,33 84,67 50,86 16,67 16,33' fill='%230a0a0a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/tool.css">
+<style>
+  .pickrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  input[type=color]{width:52px;height:44px;padding:0;border:1px solid #2a2411;border-radius:0;background:#0b0b0b;cursor:pointer}
+  .modegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:10px}
+  .mode{
+    background:#0b0b0b;border:1px solid #262112;color:var(--text);padding:12px 12px;
+    font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-align:left;cursor:pointer;
+    transition:border-color .15s ease,background .15s ease;
+  }
+  .mode:hover{border-color:#5a4a10}
+  .mode[aria-pressed="true"]{border-color:var(--yellow);background:#171300;color:var(--yellow-soft)}
+  .mode .mname{display:block;font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:10px;margin-bottom:4px}
+  .mode .mdesc{display:block;color:var(--muted);font-size:10px;line-height:1.45;letter-spacing:0;text-transform:none}
+  .mode[aria-pressed="true"] .mdesc{color:#b9ae7a}
+  .swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:16px}
+  .sw{
+    border:1px solid #262112;background:#0b0b0b;min-width:0;
+  }
+  .swcolor{
+    height:118px;border-bottom:1px solid #262112;display:flex;align-items:flex-end;justify-content:space-between;
+    padding:10px 12px;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer;position:relative;
+  }
+  .swcolor:focus-visible{outline:2px solid var(--yellow);outline-offset:-3px}
+  .swrole{
+    font-size:9px;letter-spacing:.14em;text-transform:uppercase;padding:4px 7px;
+    background:rgba(0,0,0,.35);color:#fff;backdrop-filter:blur(2px);
+  }
+  .swmain .swrole{background:rgba(255,200,0,.9);color:#000}
+  .swbody{padding:10px 12px;font-family:var(--mono);font-size:11px;line-height:1.7;color:var(--muted)}
+  .swbody b{color:var(--yellow-soft);display:block;font-size:12px;margin-bottom:2px}
+  .swbody .pct{color:#cfc7a0}
+  .swbody button.copymini{
+    margin-top:8px;background:transparent;border:1px solid #3a3214;color:var(--muted);
+    font:inherit;font-size:9px;letter-spacing:.1em;text-transform:uppercase;padding:5px 8px;cursor:pointer;
+  }
+  .swbody button.copymini:hover{border-color:var(--yellow);color:var(--yellow)}
+  .explain{margin-top:14px;padding:14px 16px;border:1px solid #262112;background:#0b0b0b;font-size:13px;line-height:1.7;color:#cfcaba}
+  .explain b{color:var(--yellow-soft)}
+  .explain code{font-family:var(--mono);font-size:11px;color:var(--yellow-soft)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .mini{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .chip{
+    display:inline-flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #262112;background:#0b0b0b;
+    font-family:var(--mono);font-size:10px;color:var(--muted);cursor:pointer;
+  }
+  .chip:hover{border-color:#5a4a10}
+  .dot{width:18px;height:18px;border:1px solid #333;flex:none}
+  .wheelwrap{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+  #wheel{width:180px;height:180px;flex:none;border-radius:50%;border:1px solid #2a2411}
+  .wheelmeta{flex:1;min-width:200px}
+  @media (max-width:700px){.row2{grid-template-columns:1fr}.swatches{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}}
+</style>
+</head>
+<body>
+<nav class="top">
+  <a class="back" href="../index.html">← panal</a>
+  <div class="brand"><b>utils</b> / antarquía</div>
+</nav>
+<main>
+  <div class="head">
+    <div class="hexico"><span>◑</span></div>
+    <div>
+      <h1>Armonías</h1>
+      <p class="sub">teoría del color · roles y porcentajes HSL</p>
+    </div>
+  </div>
+
+  <section class="card">
+    <h2>Color base</h2>
+    <div class="pickrow">
+      <input type="color" id="picker" value="#ffc800" aria-label="Selector de color base">
+      <input type="text" id="hex" value="#FFC800" spellcheck="false" style="flex:1;min-width:140px" aria-label="HEX base">
+      <button type="button" class="ghost" id="btn-random">aleatorio</button>
+    </div>
+    <div class="wheelwrap" style="margin-top:16px">
+      <canvas id="wheel" width="360" height="360" role="img" aria-label="Rueda de color"></canvas>
+      <div class="wheelmeta">
+        <div class="hint" style="margin:0 0 8px">Base: <b id="baseLabel" style="color:var(--yellow-soft)">#FFC800</b> · <span id="baseHsl"></span></div>
+        <div class="hint" style="margin:0">La armonía se calcula rotando el <b>matiz (H)</b> en la rueda y ajustando <b>saturación (S)</b> y <b>luminosidad (L)</b>. Los porcentajes muestran el cambio respecto al color base.</div>
+        <div class="mini" id="quickSwatches"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Tipo de armonía</h2>
+    <div class="modegrid" id="modes" role="group" aria-label="Tipo de armonía"></div>
+  </section>
+
+  <section class="card">
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap">
+      <div>
+        <h2 id="paletteTitle">Paleta</h2>
+        <p class="hint" id="paletteDesc" style="margin:4px 0 0"></p>
+      </div>
+      <div class="row" style="margin:0">
+        <button type="button" class="ghost" id="copyCss">copiar CSS</button>
+        <button type="button" class="ghost" id="copyJson">copiar JSON</button>
+      </div>
+    </div>
+    <div class="swatches" id="swatches"></div>
+    <div class="explain" id="explain"></div>
+  </section>
+</main>
+<footer><a href="../index.html">utils.antarquia.cl</a></footer>
+<script src="../assets/tool.js"></script>
+<script>
+(function(){
+  const $hex = $('#hex'), $picker = $('#picker');
+  const $swatches = $('#swatches'), $modes = $('#modes');
+
+  const MODES = [
+    { id:'complementario', name:'Complementario', desc:'Base + opuesto (180°). Contraste máximo.',
+      build: (h,s,l)=> mk([role(h,s,l,'Base','principal',100), role(h+180,s,l,'Complemento','contraste',100), role(h,s,clamp(l+28,8,96),'Base claro','suave',lightPct(l,clamp(l+28,8,96))), role(h+180,clamp(s-25,10,100),clamp(l+18,8,96),'Complemento suave','acento suave',100)]) ,
+      explain:(b)=>`Usa el color opuesto en la rueda (<b>+180°</b>). El <b>complemento</b> da el mayor contraste para llamadas a la acción; la variante suave baja saturación para fondos/soporte. Regla práctica: 70% base, 25% neutro/suave, 5% complemento.` },
+    { id:'complementario-dividido', name:'Complementario dividido', desc:'Base + dos vecinos del opuesto. Contraste con menos tensión.',
+      build:(h,s,l)=> mk([role(h,s,l,'Base','principal',100), role(h+150,s,l,'Contraste A','contraste',100), role(h+210,s,l,'Contraste B','contraste',100), role(h,s,clamp(l+30,8,96),'Base suave','suave',lightPct(l,clamp(l+30,8,96)))]) ,
+      explain:()=>`Reemplaza el complemento exacto por los dos colores a <b>150°</b> y <b>210°</b>. Mantiene contraste pero es más fácil de equilibrar que el complementario puro.` },
+    { id:'analogo', name:'Análogo', desc:'Vecinos en la rueda (±30°). Armonía tranquila.',
+      build:(h,s,l)=> mk([role(h-30,s,l,'Análogo A','soporte',100), role(h,s,l,'Base','principal',100), role(h+30,s,l,'Análogo B','soporte',100), role(h+30,clamp(s-20,8,100),clamp(l+26,8,96),'Análogo suave','suave',lightPct(l,clamp(l+26,8,96)))]) ,
+      explain:()=>`Toma colores contiguos (<b>±30°</b>). Bajo contraste, buena para interfaces calmadas. Usa uno dominante, el segundo de soporte y el tercero como acento.` },
+    { id:'triadico', name:'Triádico', desc:'Tres colores a 120°. Vibrante y equilibrado.',
+      build:(h,s,l)=> mk([role(h,s,l,'Base','principal',100), role(h+120,s,l,'Triádico B','contraste',100), role(h+240,s,l,'Triádico C','acento',100), role(h,clamp(s-30,8,100),clamp(l+32,8,96),'Base suave','suave',lightPct(l,clamp(l+32,8,96)))]) ,
+      explain:()=>`Tres puntos equidistantes (<b>120°</b>). Da variedad con equilibrio; conviene dejar uno dominante y usar los otros dos como acentos.` },
+    { id:'tetradico', name:'Tetrádico (rectángulo)', desc:'Dos pares complementarios. Rico, requiere balance.',
+      build:(h,s,l)=> mk([role(h,s,l,'Base','principal',100), role(h+60,s,l,'Análogo','soporte',100), role(h+180,s,l,'Complemento','contraste',100), role(h+240,s,l,'Complemento 2','acento',100)]) ,
+      explain:()=>`Cuatro tonos formando un rectángulo (<b>0/60/180/240°</b>). Paleta rica; funciona mejor si uno domina y el resto se usa en detalles.` },
+    { id:'cuadrado', name:'Cuadrado', desc:'Cuatro colores a 90°. Balanceado y vivo.',
+      build:(h,s,l)=> mk([role(h,s,l,'Base','principal',100), role(h+90,s,l,'Cuadrado B','soporte',100), role(h+180,s,l,'Cuadrado C','contraste',100), role(h+270,s,l,'Cuadrado D','acento',100)]) ,
+      explain:()=>`Cuatro tonos cada <b>90°</b>. Similar al tetrádico pero más uniforme. Útil con saturaciones moderadas para evitar ruido visual.` },
+    { id:'monocromatico', name:'Monocromático', desc:'Mismo matiz, varia luz/saturación. Limpio.',
+      build:(h,s,l)=> mk([role(h,s,clamp(l-28,6,96),'Oscuro','texto/fondo',lightPct(l,clamp(l-28,6,96))), role(h,s,l,'Base','principal',100), role(h,clamp(s-15,5,100),clamp(l+18,6,96),'Medio','soporte',lightPct(l,clamp(l+18,6,96))), role(h,clamp(s-30,5,100),clamp(l+36,6,96),'Suave','fondo suave',lightPct(l,clamp(l+36,6,96)))]) ,
+      explain:()=>`Un solo matiz (<b>H fijo</b>) cambiando <b>S/L</b>. Muy coherente; el contraste se logra con luminosidad (oscuro para texto, claro para fondo).` },
+    { id:'acento-contraste', name:'Base + contraste + suave', desc:'El pedido clásico: principal, contraste y apoyo suave.',
+      build:(h,s,l)=> {
+        const contrast = h+180;
+        const soft = clamp(l+34,10,97);
+        return mk([
+          role(h,s,l,'Principal (X)','principal',100),
+          role(contrast,clamp(s+5,0,100),clamp(l+(l>55?-10:8),8,94),'Contraste (Y)','contraste',100),
+          role(h,clamp(s-28,5,100),soft,'Suave (Z)','fondo/soporte',lightPct(l,soft)),
+        ]);
+      },
+      explain:(b)=>`Receta directa: <b>X</b> es tu color base, <b>Y</b> es su opuesto (<b>+180°</b>) para botones/enlaces, <b>Z</b> es X con menos saturación y más luz para fondos. Proporción sugerida: <b>60% X / 30% Z / 10% Y</b>.` }
+  ];
+
+  let currentMode = 'acento-contraste';
+
+  function clamp(v,min,max){ return Math.min(max, Math.max(min, v)); }
+  function normHue(h){ return ((h % 360) + 360) % 360; }
+  function lightPct(baseL, newL){
+    const delta = newL - baseL;
+    const sign = delta >= 0 ? '+' : '';
+    return sign + Math.round(delta) + '% L';
+  }
+
+  function parseHex(str) {
+    let s = str.trim().replace(/^#/, '');
+    if (/^[0-9a-f]{3}$/i.test(s)) s = s.split('').map(c => c + c).join('');
+    if (!/^[0-9a-f]{6}$/i.test(s)) return null;
+    return { r: parseInt(s.slice(0,2),16), g: parseInt(s.slice(2,4),16), b: parseInt(s.slice(4,6),16) };
+  }
+  function toHex({r,g,b}){ return '#' + [r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase(); }
+  function rgbToHsl({r,g,b}){
+    r/=255; g/=255; b/=255;
+    const max=Math.max(r,g,b), min=Math.min(r,g,b), l=(max+min)/2;
+    let h=0,s=0;
+    if(max!==min){ const d=max-min; s=l>0.5?d/(2-max-min):d/(max+min);
+      switch(max){ case r: h=((g-b)/d+(g<b?6:0)); break; case g: h=(b-r)/d+2; break; default: h=(r-g)/d+4; } h*=60; }
+    return {h:Math.round(h), s:Math.round(s*100), l:Math.round(l*100)};
+  }
+  function hslToRgb({h,s,l}){
+    h=normHue(h); s/=100; l/=100;
+    const c=(1-Math.abs(2*l-1))*s, x=c*(1-Math.abs(((h/60)%2)-1)), m=l-c/2;
+    let r=0,g=0,b=0;
+    if(h<60){r=c;g=x;} else if(h<120){r=x;g=c;} else if(h<180){g=c;b=x;}
+    else if(h<240){g=x;b=c;} else if(h<300){r=x;b=c;} else {r=c;b=x;}
+    return {r:Math.round((r+m)*255), g:Math.round((g+m)*255), b:Math.round((b+m)*255)};
+  }
+  function hslToHex(hsl){ return toHex(hslToRgb(hsl)); }
+  function luminance({r,g,b}){ const a=[r,g,b].map(v=>{v/=255; return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);}); return 0.2126*a[0]+0.7152*a[1]+0.0722*a[2]; }
+
+  function role(h,s,l,label,tag,pctNote){
+    const H=normHue(Math.round(h)); const S=clamp(Math.round(s),0,100); const L=clamp(Math.round(l),0,100);
+    const rgb=hslToRgb({h:H,s:S,l:L});
+    return { label, tag, pctNote, h:H,s:S,l:L, hex:hslToHex({h:H,s:S,l:L}), rgb };
+  }
+  function mk(arr){ return arr; }
+  function buildPalette(){
+    const base = parseHex($hex.value);
+    if (!base) return null;
+    const b = rgbToHsl(base);
+    const mode = MODES.find(m=>m.id===currentMode) || MODES[0];
+    const colors = mode.build(b.h,b.s,b.l);
+    return { base:b, baseHex:toHex(base), mode, colors };
+  }
+
+  function syncHex(fromPicker){
+    if(fromPicker){ $hex.value = $picker.value.toUpperCase(); }
+    else {
+      const rgb = parseHex($hex.value);
+      if(rgb){ $hex.value = toHex(rgb); $picker.value = $hex.value.toLowerCase(); $hex.style.borderColor=''; }
+      else { $hex.style.borderColor='#4a1414'; return false; }
+    }
+    return true;
+  }
+
+  function renderModes(){
+    $modes.innerHTML = '';
+    MODES.forEach(m=>{
+      const b=document.createElement('button');
+      b.type='button'; b.className='mode'; b.dataset.id=m.id;
+      b.setAttribute('aria-pressed', m.id===currentMode ? 'true':'false');
+      b.innerHTML = '<span class="mname">'+m.name+'</span><span class="mdesc">'+m.desc+'</span>';
+      b.addEventListener('click', ()=>{ currentMode=m.id; renderModes(); render(); });
+      $modes.appendChild(b);
+    });
+  }
+
+  function pctText(c, base){
+    const dh = Math.round(normHue(c.h - base.h));
+    const dhShort = dh > 180 ? dh - 360 : dh;
+    const ds = c.s - base.s;
+    const dl = c.l - base.l;
+    const sign = v => (v>0?'+':'') + v;
+    return `H ${sign(dhShort)}° · S ${sign(ds)}% · L ${sign(dl)}%`;
+  }
+
+  function render(){
+    if(!syncHex(false)) return;
+    const p = buildPalette();
+    if(!p) return;
+    $('#baseLabel').textContent = p.baseHex;
+    $('#baseHsl').textContent = `hsl(${p.base.h}, ${p.base.s}%, ${p.base.l}%)`;
+    $('#paletteTitle').textContent = p.mode.name;
+    $('#paletteDesc').textContent = p.mode.desc;
+
+    $swatches.innerHTML = '';
+    p.colors.forEach((c, i)=>{
+      const sw = document.createElement('div');
+      sw.className = 'sw' + (i===0 ? ' swmain' : '');
+      const fg = luminance(c.rgb) > 0.4 ? '#111' : '#fff';
+      const delta = pctText(c, p.base);
+      sw.innerHTML = `
+        <button type="button" class="swcolor" style="background:${c.hex};color:${fg}" data-hex="${c.hex}" aria-label="Copiar ${c.hex}">
+          <span class="swrole">${esc(c.tag)}</span>
+          <span>${c.hex}</span>
+        </button>
+        <div class="swbody">
+          <b>${esc(c.label)}</b>
+          <div>hsl(${c.h}, ${c.s}%, ${c.l}%)</div>
+          <div class="pct">${esc(delta)}</div>
+          <button type="button" class="copymini" data-hex="${c.hex}">copiar hex</button>
+        </div>`;
+      sw.querySelector('.swcolor').addEventListener('click', ()=> copyText(c.hex));
+      sw.querySelector('.copymini').addEventListener('click', ()=> copyText(c.hex));
+      $swatches.appendChild(sw);
+    });
+
+    const base = p.base;
+    const lines = p.colors.map(c=>`<b>${esc(c.label)}</b> (${c.hex}): ${esc(c.tag)}; ${esc(pctText(c, base))}.`).join('<br>');
+    $('#explain').innerHTML = `<b>Cómo leerlo:</b> ${p.mode.explain(base)}<br><br>${lines}`;
+
+    drawWheel(p.base, p.colors);
+    renderQuick(p.colors);
+  }
+
+  function esc(s){ return String(s).replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+
+  function renderQuick(colors){
+    const q = $('#quickSwatches'); q.innerHTML='';
+    colors.forEach(c=>{
+      const b=document.createElement('button');
+      b.type='button'; b.className='chip'; b.title='Copiar '+c.hex;
+      b.innerHTML = `<span class="dot" style="background:${c.hex}"></span>${c.hex}`;
+      b.addEventListener('click', ()=> copyText(c.hex));
+      q.appendChild(b);
+    });
+  }
+
+  function drawWheel(base, colors){
+    const canvas = $('#wheel');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height, cx=W/2, cy=H/2, R=W/2-2, r0=48;
+    ctx.clearRect(0,0,W,H);
+    for(let a=0;a<360;a++){
+      const a0=(a-90)*Math.PI/180, a1=(a-89)*Math.PI/180;
+      ctx.beginPath(); ctx.moveTo(cx+Math.cos(a0)*r0, cy+Math.sin(a0)*r0);
+      ctx.arc(cx,cy,R,a0,a1); ctx.arc(cx,cy,r0,a1,a0,true); ctx.closePath();
+      ctx.fillStyle = `hsl(${a}, ${Math.max(35,base.s)}%, ${Math.max(35,Math.min(65,base.l))}%)`;
+      ctx.fill();
+    }
+    // inner hole
+    ctx.beginPath(); ctx.arc(cx,cy,r0-1,0,Math.PI*2); ctx.fillStyle='#0b0b0b'; ctx.fill();
+    // markers
+    colors.forEach((c,i)=>{
+      const ang=(c.h-90)*Math.PI/180;
+      const rr = R-18;
+      const x=cx+Math.cos(ang)*rr, y=cy+Math.sin(ang)*rr;
+      ctx.beginPath(); ctx.moveTo(cx+Math.cos(ang)*r0, cy+Math.sin(ang)*r0); ctx.lineTo(x,y);
+      ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.lineWidth=2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x,y, i===0?10:8, 0, Math.PI*2);
+      ctx.fillStyle=c.hex; ctx.fill();
+      ctx.strokeStyle = i===0 ? '#ffc800' : '#fff'; ctx.lineWidth = i===0?3:2; ctx.stroke();
+    });
+    // center label
+    ctx.fillStyle='#f4f1e6'; ctx.font='700 22px ui-monospace,monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(base.h+'°', cx, cy);
+  }
+
+  // events
+  $hex.addEventListener('input', ()=>{ const rgb=parseHex($hex.value); if(rgb){ $picker.value=toHex(rgb).toLowerCase(); $hex.style.borderColor=''; render(); } else { $hex.style.borderColor='#4a1414'; } });
+  $picker.addEventListener('input', ()=>{ $hex.value=$picker.value.toUpperCase(); render(); });
+  $('#btn-random').addEventListener('click', ()=>{
+    const r=()=>Math.floor(Math.random()*256);
+    $hex.value = toHex({r:r(),g:r(),b:r()}); $picker.value=$hex.value.toLowerCase(); render();
+  });
+  $('#copyCss').addEventListener('click', ()=>{
+    const p=buildPalette(); if(!p) return;
+    const name = p.mode.id;
+    const vars = p.colors.map((c,i)=>`  --${name}-${i+1}: ${c.hex}; /* ${c.label} */`).join('\n');
+    copyText(`:root{\n${vars}\n}`);
+  });
+  $('#copyJson').addEventListener('click', ()=>{
+    const p=buildPalette(); if(!p) return;
+    copyText(JSON.stringify({mode:p.mode.id, base:p.baseHex, colors:p.colors.map(c=>({label:c.label,role:c.tag,hex:c.hex,hsl:`hsl(${c.h}, ${c.s}%, ${c.l}%)`}))}, null, 2));
+  });
+
+  renderModes();
+  render();
+})();
+</script>
+</body>
+</html>
