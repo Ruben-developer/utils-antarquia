@@ -1,0 +1,1247 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kanban — Utils Antarquía</title>
+<meta name="description" content="Tablero kanban de tareas: columnas, fechas, recordatorios, checklist, agenda, calendario, varios tableros y exportación JSON, Markdown o .ics.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,4 92,27 92,73 50,96 8,73 8,27' fill='%23ffc800'/%3E%3Cpolygon points='50,14 84,33 84,67 50,86 16,67 16,33' fill='%230a0a0a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/tool.css">
+<style>
+[hidden]{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+main.kb{max-width:1500px;padding-top:22px}
+.kb .head{margin-bottom:18px}
+.kb .sub{max-width:74ch}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--line);padding:12px;margin-bottom:14px}
+.group{display:flex;flex-wrap:wrap;gap:7px;align-items:center;min-width:0}
+.toolbar select,.toolbar input[type=search]{background:#0a0906;border:1px solid var(--line-2);color:var(--text);font-family:var(--mono);font-size:12px;padding:8px 10px;border-radius:0;min-height:36px}
+.toolbar select{max-width:190px}
+.toolbar input[type=search]{min-width:150px;width:190px}
+.toolbar .tiny{padding:8px 10px;font-size:11px}
+.toolbar .icon{padding:8px 10px;font-size:13px;letter-spacing:0;min-width:36px;justify-content:center}
+.views{display:flex;border:1px solid var(--line-2)}
+.views button{border:0;border-right:1px solid var(--line-2);padding:9px 11px;font-size:9.5px;background:transparent;color:var(--muted);letter-spacing:.1em}
+.views button:last-child{border-right:0}
+.views button[aria-selected="true"]{background:var(--yellow);color:#000}
+.chk{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);cursor:pointer}
+.chk input{accent-color:var(--yellow);width:15px;height:15px}
+.menu{position:absolute;right:22px;top:150px;z-index:20;background:var(--panel);border:1px solid var(--line-2);padding:6px;display:flex;flex-direction:column;gap:4px;min-width:210px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.menu button{justify-content:flex-start;border:0;padding:9px 10px;font-size:9.5px}
+.menu button:hover{background:var(--yellow);color:#000}
+.banner{border:1px solid #4a1414;background:#1a0d0d;color:#ff9d9d;padding:10px 12px;font-family:var(--mono);font-size:11px;margin-bottom:12px}
+.board{display:flex;gap:14px;overflow-x:auto;padding:2px 2px 20px;align-items:flex-start;scroll-snap-type:x proximity}
+.col{flex:0 0 300px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);max-height:calc(100vh - 330px);min-height:150px;scroll-snap-align:start}
+.col.over{outline:1px dashed var(--yellow);background:#151200}
+.col-head{display:flex;align-items:center;gap:8px;padding:10px 10px 8px;border-bottom:1px solid var(--line)}
+.col-head h2{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.col-count{font-family:var(--mono);font-size:10px;color:var(--muted);background:#0b0a06;border:1px solid var(--line);padding:2px 6px;white-space:nowrap}
+.col-count.over-limit{color:#000;background:#ff9d7a;border-color:#ff9d7a}
+.col-ops{display:flex;gap:2px}
+.col-ops button{border:0;background:transparent;color:var(--dim);padding:4px 5px;font-size:12px;line-height:1;min-width:0}
+.col-ops button:hover{background:var(--yellow);color:#000}
+.col-body{display:flex;flex-direction:column;gap:9px;padding:9px;overflow-y:auto;min-height:70px}
+.card{background:#17150d;border:1px solid var(--line-2);border-left:3px solid var(--p,var(--yellow));padding:9px 10px 8px;cursor:grab}
+.card:hover{border-color:#564a20}
+.card:focus-visible{outline:2px solid var(--yellow);outline-offset:1px}
+.card.dragging{opacity:.32}
+.card.p-baja{--p:#8fd6c2}.card.p-media{--p:#ffc800}.card.p-alta{--p:#ff9d7a}.card.p-urgente{--p:#ff5d5d}
+.card-top{display:flex;gap:8px;align-items:flex-start}
+.card h3{font-size:13px;line-height:1.35;font-weight:600;margin:0;flex:1;min-width:0;word-break:break-word}
+.card .kebab{border:0;background:transparent;color:var(--dim);padding:0 2px;font-size:14px;line-height:1;min-width:0}
+.card .kebab:hover{color:var(--yellow);background:transparent}
+.card .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tag{font-family:var(--mono);font-size:9px;letter-spacing:.04em;color:var(--yellow-soft);border:1px solid #3a3214;padding:1px 5px;background:#0d0c07;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .notes{font-size:11px;color:var(--muted);margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.45}
+.card .progress{height:3px;background:#0a0906;margin-top:7px;overflow:hidden}
+.card .progress i{display:block;height:100%;background:var(--yellow)}
+.card-foot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:7px;font-family:var(--mono);font-size:9.5px;color:var(--muted);min-height:14px}
+.due{border:1px solid var(--line);padding:1px 5px;white-space:nowrap}
+.due.today{color:#000;background:var(--yellow);border-color:var(--yellow)}
+.due.overdue{color:#ffd9d9;background:#3a1111;border-color:#6b2020}
+.owner{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:12ch}
+.quick{display:flex;gap:4px;padding:7px 9px 9px;border-top:1px solid var(--line)}
+.quick input{flex:1;min-width:0;background:#0a0906;border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:11px;padding:7px 8px}
+.quick input:focus{border-color:var(--yellow);outline:none}
+.quick button{border:1px solid var(--line);padding:6px 8px;font-size:13px}
+.add-col{flex:0 0 180px;min-height:52px;border-style:dashed;justify-content:center}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.stat{border:1px solid var(--line);padding:5px 8px}
+.stat b{color:var(--yellow-soft);font-weight:700}
+.stat.warn{border-color:#6b2020;color:#ffb3b3}
+.empty{border:1px dashed var(--line-2);padding:28px 18px;text-align:center;color:var(--muted);font-family:var(--mono);font-size:12px;line-height:1.7}
+.agenda{display:grid;gap:20px}
+.agenda-day h2{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;display:flex;gap:8px;align-items:center}
+.agenda-day h2::before{content:"";width:7px;height:8px;background:var(--yellow);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.agenda-row{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:9px 11px;margin-bottom:6px;cursor:pointer;border-left:3px solid var(--p,var(--yellow))}
+.agenda-row:hover{border-color:var(--line-2);background:#16140d}
+.agenda-row.p-baja{--p:#8fd6c2}.agenda-row.p-media{--p:#ffc800}.agenda-row.p-alta{--p:#ff9d7a}.agenda-row.p-urgente{--p:#ff5d5d}
+.agenda-row h3{font-size:12.5px;margin:0;flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agenda-row .when{font-family:var(--mono);font-size:10px;color:var(--yellow-soft);white-space:nowrap}
+.agenda-row .where{font-family:var(--mono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
+.calbar{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.calbar h2{font-family:var(--mono);font-size:13px;letter-spacing:.12em;text-transform:uppercase;margin:0;min-width:190px}
+.weekdays,.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.weekdays div{font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);padding:6px;text-align:center;border-bottom:1px solid var(--line)}
+.cal{border-left:1px solid var(--line);border-top:1px solid var(--line)}
+.cal-cell{min-height:106px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:5px;background:#0e0d08;display:flex;flex-direction:column;gap:3px;overflow:hidden}
+.cal-cell.out{opacity:.42}
+.cal-cell.today{background:#171300;box-shadow:inset 0 0 0 1px var(--yellow)}
+.cal-day{font-family:var(--mono);font-size:9.5px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+.cal-day button{border:0;background:transparent;color:var(--dim);padding:0 3px;font-size:12px;min-width:0}
+.cal-day button:hover{color:var(--yellow);background:transparent}
+.cal-chip{font-family:var(--mono);font-size:8.5px;line-height:1.3;color:var(--text);background:#201c0d;border-left:2px solid var(--p,var(--yellow));padding:2px 4px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-chip.done{opacity:.5;text-decoration:line-through}
+.cal-more{font-family:var(--mono);font-size:8.5px;color:var(--dim)}
+.archive-row{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:9px 11px;margin-bottom:6px}
+.archive-row h3{font-size:12.5px;margin:0;flex:1;min-width:0;font-weight:600}
+.dlg{border:1px solid var(--line-2);background:var(--panel);color:var(--text);padding:0;width:min(780px,94vw);max-height:92vh;overflow:auto;box-shadow:0 30px 90px rgba(0,0,0,.65)}
+.dlg::backdrop{background:rgba(0,0,0,.72)}
+.dlg form{padding:18px 18px 16px}
+.dlg-head{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:14px}
+.dlg-head h2{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;margin:0;flex:1;color:var(--yellow-soft)}
+.dlg-close{border:0;background:transparent;color:var(--muted);font-size:20px;line-height:1;padding:0 4px;min-width:0}
+.dlg-close:hover{color:#000}
+.dlg label{display:block;margin-bottom:10px;font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.dlg label input,.dlg label select,.dlg label textarea{display:block;width:100%;margin-top:5px;font-family:var(--mono);font-size:12px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--text);background:#0a0906;border:1px solid var(--line-2);padding:9px 10px}
+.dlg label textarea{min-height:80px;resize:vertical}
+.dlg .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media(max-width:620px){.dlg .grid2{grid-template-columns:1fr}}
+.dlg .check{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.dlg .check input{width:15px;height:15px;margin:0;accent-color:var(--yellow)}
+.dlg fieldset{border:1px solid var(--line);padding:10px 12px;margin:0 0 12px}
+.dlg legend{font-family:var(--mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);padding:0 5px}
+.dlg .chk-row{display:flex;gap:7px;align-items:center;margin-bottom:5px}
+.dlg .chk-row input[type=checkbox]{accent-color:var(--yellow);width:15px;height:15px;flex:none}
+.dlg .chk-row input[type=text]{flex:1;min-width:0;background:#0a0906;border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:11px;padding:6px 8px}
+.dlg .chk-row button{border:1px solid var(--line);padding:4px 7px;font-size:11px}
+.dlg .chk-row.done input[type=text]{text-decoration:line-through;color:var(--muted)}
+.dlg .new-check{display:flex;gap:6px;margin-top:8px}
+.dlg .new-check input{flex:1;min-width:0;background:#0a0906;border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:11px;padding:7px 8px}
+.dlg .meta{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.04em;margin:4px 0 12px;line-height:1.6}
+.dlg-actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center;border-top:1px solid var(--line);padding-top:12px;margin-top:6px}
+.dlg-actions .spacer{flex:1}
+.dlg-actions button{font-size:9.5px;padding:9px 11px}
+.reminders{position:fixed;right:16px;bottom:16px;z-index:60;display:flex;flex-direction:column;gap:8px;max-width:360px;width:calc(100vw - 32px)}
+.reminder{background:var(--yellow);color:#000;border:1px solid #000;padding:11px 12px;box-shadow:0 10px 40px rgba(0,0,0,.55)}
+.reminder b{font-family:var(--mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;display:block;margin-bottom:3px;opacity:.7}
+.reminder p{font-size:12.5px;line-height:1.4;margin:0 0 8px;font-weight:600}
+.reminder .acts{display:flex;gap:6px;flex-wrap:wrap}
+.reminder .acts button{background:#000;border-color:#000;color:var(--yellow);font-size:8.5px;padding:6px 8px}
+.reminder .acts button:hover{background:#222;color:#fff}
+@media (max-width:900px){
+  .toolbar{align-items:flex-start}
+  .toolbar input[type=search]{width:100%}
+  .col{flex-basis:84vw;max-height:none}
+  .cal-cell{min-height:78px}
+  .cal-chip{font-size:8px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+@media print{.toolbar,.menu,.quick,.col-ops,.reminders{display:none!important}.board{display:block}.col{max-height:none;break-inside:avoid;margin-bottom:12px}}
+</style>
+</head>
+<body>
+<div class="top"><a class="back" href="../index.html">← panal</a><span class="brand"><b>utils</b> / antarquía</span></div>
+
+<main class="kb">
+  <div class="head">
+    <div class="hexico" aria-hidden="true"><span>🗂️</span></div>
+    <div>
+      <h1>Kanban</h1>
+      <p class="sub">Tareas en columnas con fecha, recordatorio, checklist, agenda y calendario. Todo se guarda en este navegador.</p>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="group">
+      <label class="sr-only" for="boardSel">Tablero activo</label>
+      <select id="boardSel"></select>
+      <button class="icon" id="boardNew" type="button" title="Nuevo tablero" aria-label="Nuevo tablero">＋</button>
+      <button class="icon" id="boardRename" type="button" title="Renombrar tablero" aria-label="Renombrar tablero">✎</button>
+      <button class="icon" id="boardDup" type="button" title="Duplicar tablero" aria-label="Duplicar tablero">⧉</button>
+      <button class="icon" id="boardDel" type="button" title="Eliminar tablero" aria-label="Eliminar tablero">🗑</button>
+    </div>
+    <div class="group">
+      <div class="views" role="tablist" aria-label="Vistas">
+        <button type="button" role="tab" data-view="board" aria-selected="true">Tablero</button>
+        <button type="button" role="tab" data-view="agenda" aria-selected="false">Agenda</button>
+        <button type="button" role="tab" data-view="calendar" aria-selected="false">Calendario</button>
+        <button type="button" role="tab" data-view="archive" aria-selected="false">Archivo</button>
+      </div>
+    </div>
+    <div class="group">
+      <input type="search" id="q" placeholder="Buscar…" aria-label="Buscar tarjetas" autocomplete="off">
+      <select id="fPrio" aria-label="Filtrar por prioridad">
+        <option value="">Prioridad</option>
+        <option value="urgente">Urgente</option>
+        <option value="alta">Alta</option>
+        <option value="media">Media</option>
+        <option value="baja">Baja</option>
+      </select>
+      <select id="fTag" aria-label="Filtrar por etiqueta"><option value="">Etiqueta</option></select>
+      <label class="chk"><input type="checkbox" id="fOverdue"> Vencidas</label>
+      <button class="icon" id="btnUndo" type="button" title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button>
+      <button class="icon" id="btnRedo" type="button" title="Rehacer (Ctrl+Shift+Z)" aria-label="Rehacer">↷</button>
+      <button class="primary" id="btnNew" type="button">＋ Tarea</button>
+      <button class="icon" id="btnMenu" type="button" title="Más acciones" aria-label="Más acciones" aria-expanded="false">⋯</button>
+    </div>
+  </div>
+
+  <div class="menu" id="menu" hidden>
+    <button type="button" id="exportJson">Exportar JSON</button>
+    <button type="button" id="importJson">Importar JSON</button>
+    <button type="button" id="exportMd">Exportar Markdown</button>
+    <button type="button" id="exportIcs">Exportar calendario .ics</button>
+    <button type="button" id="notifyPerm">Activar avisos del navegador</button>
+    <button type="button" id="archiveClear">Vaciar archivo</button>
+    <input type="file" id="fileJson" accept="application/json,.json" hidden>
+  </div>
+
+  <div class="banner" id="banner" hidden></div>
+
+  <section class="view" id="viewBoard" aria-label="Vista de tablero"></section>
+  <section class="view" id="viewAgenda" aria-label="Vista de agenda" hidden></section>
+  <section class="view" id="viewCalendar" aria-label="Vista de calendario" hidden></section>
+  <section class="view" id="viewArchive" aria-label="Vista de archivo" hidden></section>
+
+  <div class="stats" id="stats" aria-live="polite"></div>
+</main>
+
+<div class="reminders" id="reminders" aria-live="polite"></div>
+
+<dialog class="dlg" id="cardDlg">
+  <form id="cardForm">
+    <div class="dlg-head">
+      <h2 id="cardTitle">Tarea</h2>
+      <button class="dlg-close" id="cardClose" type="button" aria-label="Cerrar">×</button>
+    </div>
+    <label>Título
+      <input type="text" id="cTitle" maxlength="200" required autocomplete="off">
+    </label>
+    <div class="grid2">
+      <label>Columna
+        <select id="cCol"></select>
+      </label>
+      <label>Prioridad
+        <select id="cPrio">
+          <option value="baja">Baja</option>
+          <option value="media" selected>Media</option>
+          <option value="alta">Alta</option>
+          <option value="urgente">Urgente</option>
+        </select>
+      </label>
+      <label>Fecha y hora
+        <input type="datetime-local" id="cDue">
+      </label>
+      <label>Recordatorio
+        <select id="cRemind">
+          <option value="">Sin recordatorio</option>
+          <option value="0">Al vencer</option>
+          <option value="5">5 minutos antes</option>
+          <option value="10">10 minutos antes</option>
+          <option value="30">30 minutos antes</option>
+          <option value="60">1 hora antes</option>
+          <option value="1440">1 día antes</option>
+        </select>
+      </label>
+      <label>Responsable
+        <input type="text" id="cOwner" maxlength="60" autocomplete="off">
+      </label>
+      <label>Etiquetas
+        <input type="text" id="cTags" maxlength="160" placeholder="separadas por coma" autocomplete="off">
+      </label>
+    </div>
+    <label>Notas
+      <textarea id="cNotes" maxlength="4000"></textarea>
+    </label>
+    <fieldset>
+      <legend>Checklist</legend>
+      <div id="checkList"></div>
+      <div class="new-check">
+        <label class="sr-only" for="checkNew">Nuevo ítem del checklist</label>
+        <input type="text" id="checkNew" maxlength="160" placeholder="Añadir ítem…" autocomplete="off">
+        <button type="button" id="checkAdd">＋</button>
+      </div>
+    </fieldset>
+    <div class="meta" id="cMeta"></div>
+    <div class="dlg-actions">
+      <button type="button" id="cArchive">Archivar</button>
+      <button type="button" id="cDup">Duplicar</button>
+      <button type="button" id="cDel">Eliminar</button>
+      <span class="spacer"></span>
+      <button type="button" id="cCancel">Cancelar</button>
+      <button class="primary" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="colDlg">
+  <form id="colForm">
+    <div class="dlg-head">
+      <h2>Columna</h2>
+      <button class="dlg-close" id="colClose" type="button" aria-label="Cerrar">×</button>
+    </div>
+    <label>Nombre
+      <input type="text" id="colName" maxlength="40" required autocomplete="off">
+    </label>
+    <label>Límite WIP (opcional)
+      <input type="number" id="colWip" min="1" max="999" placeholder="sin límite">
+    </label>
+    <label class="check"><input type="checkbox" id="colDone"> Es la columna de cierre</label>
+    <div class="dlg-actions">
+      <span class="spacer"></span>
+      <button type="button" id="colCancel">Cancelar</button>
+      <button class="primary" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
+<script src="../assets/tool.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+  var KEY='utils.kanban.v1';
+  var data, history=[], future=[];
+  var dragId=null, editing=null, draftCheck=[], colEditing=null;
+
+  /* ---------- utilidades ---------- */
+  function el(tag,cls,text){
+    var e=document.createElement(tag);
+    if(cls) e.className=cls;
+    if(text!=null) e.textContent=text;
+    return e;
+  }
+  function button(label,title,cls,fn){
+    var b=el('button',cls||'icon',label); b.type='button';
+    if(title){ b.title=title; b.setAttribute('aria-label',title); }
+    b.addEventListener('click',function(ev){ ev.stopPropagation(); fn(ev); });
+    return b;
+  }
+  function uid(p){ return p+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+  function clone(o){ return JSON.parse(JSON.stringify(o)); }
+  function monthKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+  function localDT(d){
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+
+      'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  }
+  function parseDue(s){ return s?new Date(s):null; }
+  function fmtDue(s){
+    var d=parseDue(s); if(!d||isNaN(d)) return '';
+    var same=d.getFullYear()===new Date().getFullYear();
+    var date=d.toLocaleDateString('es-CL',{day:'2-digit',month:'short'}+(same?'':{year:'numeric'}));
+    return date+' '+d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+  }
+  function isSameDay(a,b){ return a&&b&&a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate(); }
+  function isToday(s){ return isSameDay(parseDue(s),new Date()); }
+  function priorityLabel(p){ return {baja:'Baja',media:'Media',alta:'Alta',urgente:'Urgente'}[p]||'Media'; }
+
+  /* ---------- modelo ---------- */
+  function defaultColumns(){
+    return [
+      {id:'todo',title:'Por hacer',wip:0,done:false},
+      {id:'doing',title:'En curso',wip:0,done:false},
+      {id:'paused',title:'En pausa',wip:0,done:false},
+      {id:'done',title:'Hecho',wip:0,done:true}
+    ];
+  }
+  function newBoard(name){
+    return {id:uid('b'),name:name||'Tablero',columns:defaultColumns(),cards:[]};
+  }
+  function makeCard(o){
+    var c={
+      id:uid('c'),title:'',notes:'',priority:'media',tags:[],owner:'',
+      colId:'todo',order:0,due:'',remind:null,notified:false,snoozedUntil:0,
+      checklist:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),
+      doneAt:null,archived:false
+    };
+    return Object.assign(c,o||{});
+  }
+  function defaultData(){
+    var b=newBoard('Mi tablero');
+    var t=new Date(); t.setDate(t.getDate()+1); t.setHours(10,0,0,0);
+    b.cards=[
+      makeCard({title:'Arrastra esta tarjeta a otra columna',notes:'También puedes abrirla y cambiar la columna desde el editor.',colId:'todo',order:10}),
+      makeCard({title:'Prueba fecha, recordatorio y checklist',notes:'Haz clic en la tarjeta para editarla.',colId:'todo',order:20,priority:'alta',tags:['ejemplo'],due:localDT(t),remind:30}),
+      makeCard({title:'Revisa Agenda y Calendario',colId:'doing',order:10,priority:'media'})
+    ];
+    return {v:1,active:b.id,boards:[b],ui:{view:'board',q:'',prio:'',tag:'',overdue:false,cal:monthKey(new Date())}};
+  }
+  function normalize(d){
+    if(!d||typeof d!=='object'||!Array.isArray(d.boards)||!d.boards.length) return defaultData();
+    d.v=1;
+    d.boards=d.boards.filter(function(b){ return b&&typeof b==='object'; }).map(function(b){
+      b.id=b.id||uid('b'); b.name=b.name||'Tablero';
+      b.columns=(Array.isArray(b.columns)&&b.columns.length?b.columns:defaultColumns()).map(function(col){
+        return {id:col.id||uid('k'),title:col.title||'Columna',wip:+col.wip||0,done:!!col.done};
+      });
+      if(!b.columns.some(function(c){ return c.done; })) b.columns[b.columns.length-1].done=true;
+      b.cards=(Array.isArray(b.cards)?b.cards:[]).map(function(c){
+        var card=makeCard(c);
+        card.priority=['baja','media','alta','urgente'].indexOf(c.priority)>=0?c.priority:'media';
+        card.tags=Array.isArray(c.tags)?c.tags.filter(function(t){ return t; }):[];
+        card.checklist=Array.isArray(c.checklist)?c.checklist.map(function(it){ return {id:it.id||uid('i'),text:it.text||'',done:!!it.done}; }):[];
+        card.order=+c.order||0;
+        if(!b.columns.some(function(k){ return k.id===card.colId; })) card.colId=b.columns[0].id;
+        card.remind=(c.remind===0||c.remind)?+c.remind:null;
+        return card;
+      });
+      return b;
+    });
+    if(!d.boards.some(function(b){ return b.id===d.active; })) d.active=d.boards[0].id;
+    d.ui=Object.assign({view:'board',q:'',prio:'',tag:'',overdue:false,cal:monthKey(new Date())},d.ui||{});
+    return d;
+  }
+  function loadData(){
+    try{
+      var raw=localStorage.getItem(KEY);
+      if(raw) return normalize(JSON.parse(raw));
+    }catch(e){}
+    return defaultData();
+  }
+  function save(){
+    try{ localStorage.setItem(KEY,JSON.stringify(data)); }
+    catch(e){
+      var b=$('banner'); if(b){ b.hidden=false; b.textContent='No se pudo guardar en este navegador. Exporta un respaldo JSON antes de cerrar.'; }
+    }
+  }
+  function curBoard(){ return data.boards.filter(function(b){ return b.id===data.active; })[0]||data.boards[0]; }
+  function columnOf(b,id){ return b.columns.filter(function(c){ return c.id===id; })[0]; }
+  function isDone(c){
+    var b=curBoard(), col=columnOf(b,c.colId);
+    return !!(col&&col.done);
+  }
+  function isOverdue(c){
+    var d=parseDue(c.due);
+    return !!(d&&!isDone(c)&&!c.archived&&d.getTime()<Date.now());
+  }
+  function byOrder(a,b){ return (a.order||0)-(b.order||0); }
+  function visibleCards(){
+    var b=curBoard(), q=(data.ui.q||'').toLowerCase();
+    return b.cards.filter(function(c){ return !c.archived; }).filter(function(c){
+      if(data.ui.prio && c.priority!==data.ui.prio) return false;
+      if(data.ui.tag && c.tags.indexOf(data.ui.tag)<0) return false;
+      if(data.ui.overdue && !isOverdue(c)) return false;
+      if(!q) return true;
+      return (c.title+' '+c.notes+' '+c.tags.join(' ')+' '+c.owner).toLowerCase().indexOf(q)>=0;
+    });
+  }
+  function snapshot(){ history.push(JSON.stringify(data)); if(history.length>60) history.shift(); future.length=0; }
+  function mutate(fn){ snapshot(); fn(); save(); renderAll(); }
+
+  /* ---------- render general ---------- */
+  function renderAll(){
+    renderBoardSelect(); renderFilters(); renderTabs(); renderView(); renderStats(); updateUndo();
+  }
+  function renderBoardSelect(){
+    var sel=$('boardSel'); sel.textContent='';
+    data.boards.forEach(function(b){
+      var o=el('option',null,b.name); o.value=b.id; sel.appendChild(o);
+    });
+    sel.value=data.active;
+  }
+  function renderFilters(){
+    var sel=$('fTag'), current=data.ui.tag||'', tags={};
+    curBoard().cards.forEach(function(c){ if(!c.archived) c.tags.forEach(function(t){ tags[t]=1; }); });
+    sel.textContent='';
+    sel.appendChild(new Option('Etiqueta',''));
+    Object.keys(tags).sort(function(a,b){ return a.localeCompare(b,'es'); }).forEach(function(t){
+      sel.appendChild(new Option(t,t));
+    });
+    sel.value=tags[current]?current:'';
+    if(!tags[current]) data.ui.tag='';
+    $('q').value=data.ui.q||'';
+    $('fPrio').value=data.ui.prio||'';
+    $('fOverdue').checked=!!data.ui.overdue;
+  }
+  function renderTabs(){
+    Array.prototype.forEach.call($$('.views [data-view]'),function(b){
+      var on=b.dataset.view===data.ui.view;
+      b.setAttribute('aria-selected',on?'true':'false');
+    });
+    ['board','agenda','calendar','archive'].forEach(function(v){
+      var map={board:'viewBoard',agenda:'viewAgenda',calendar:'viewCalendar',archive:'viewArchive'};
+      $(map[v]).hidden=data.ui.view!==v;
+    });
+  }
+  function renderView(){
+    if(data.ui.view==='board') renderBoard();
+    else if(data.ui.view==='agenda') renderAgenda();
+    else if(data.ui.view==='calendar') renderCalendar();
+    else renderArchive();
+  }
+  function renderStats(){
+    var b=curBoard(), cards=b.cards.filter(function(c){ return !c.archived; });
+    var done=cards.filter(isDone).length, over=cards.filter(isOverdue).length;
+    var today=cards.filter(function(c){ return isToday(c.due)&&!isDone(c); }).length;
+    var wip=b.columns.filter(function(col){
+      var n=cards.filter(function(c){ return c.colId===col.id; }).length;
+      return col.wip>0&&n>col.wip;
+    }).length;
+    var stats=$('stats'); stats.textContent='';
+    function chip(label,val,warn){
+      var s=el('span','stat'+(warn?' warn':''),label+' ');
+      s.appendChild(el('b',null,String(val)));
+      stats.appendChild(s);
+    }
+    chip('Tarjetas',cards.length);
+    chip('Hechas',done);
+    chip('Vencidas',over,over>0);
+    chip('Hoy',today,today>0);
+    if(wip) chip('WIP excedido',wip,true);
+  }
+  function updateUndo(){
+    $('btnUndo').disabled=!history.length;
+    $('btnRedo').disabled=!future.length;
+  }
+
+  /* ---------- tablero ---------- */
+  function buildCard(c){
+    var card=el('article','card p-'+c.priority);
+    card.draggable=true; card.tabIndex=0; card.dataset.id=c.id;
+    card.setAttribute('aria-label',c.title+' · '+priorityLabel(c.priority)+' · '+fmtDue(c.due));
+    var top=el('div','card-top');
+    top.appendChild(el('h3',null,c.title));
+    top.appendChild(button('⋮','Abrir tarjeta','kebab',function(){ openCard(c.id); }));
+    card.appendChild(top);
+    if(c.tags.length){
+      var tags=el('div','tags');
+      c.tags.forEach(function(t){ tags.appendChild(el('span','tag',t)); });
+      card.appendChild(tags);
+    }
+    if(c.notes){
+      var notes=el('div','notes',c.notes);
+      card.appendChild(notes);
+    }
+    var total=c.checklist.length, ok=c.checklist.filter(function(i){ return i.done; }).length;
+    if(total){
+      var pr=el('div','progress');
+      var bar=el('i'); bar.style.width=Math.round(ok/total*100)+'%';
+      pr.appendChild(bar); card.appendChild(pr);
+    }
+    var foot=el('div','card-foot');
+    if(c.due){
+      var due=el('span','due'+(isOverdue(c)?' overdue':(isToday(c.due)?' today':'')),fmtDue(c.due));
+      foot.appendChild(due);
+    }
+    if(total) foot.appendChild(el('span',null,ok+'/'+total));
+    if(c.owner) foot.appendChild(el('span','owner',c.owner));
+    if(!foot.childNodes.length) foot.appendChild(el('span',null,priorityLabel(c.priority)));
+    card.appendChild(foot);
+    card.addEventListener('click',function(e){
+      if(e.target.closest('button')) return;
+      openCard(c.id);
+    });
+    card.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){ openCard(c.id); return; }
+      if(e.altKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){ e.preventDefault(); moveCardColumn(c.id,e.key==='ArrowRight'?1:-1); }
+      if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){ e.preventDefault(); moveCardOrder(c.id,e.key==='ArrowDown'?1:-1); }
+    });
+    card.addEventListener('dragstart',function(e){
+      dragId=c.id; card.classList.add('dragging');
+      e.dataTransfer.effectAllowed='move';
+      try{ e.dataTransfer.setData('text/plain',c.id); }catch(_){}
+    });
+    card.addEventListener('dragend',function(){
+      dragId=null; card.classList.remove('dragging');
+      Array.prototype.forEach.call(document.querySelectorAll('.col.over'),function(x){ x.classList.remove('over'); });
+    });
+    return card;
+  }
+
+  function renderBoard(){
+    var b=curBoard(), root=$('viewBoard');
+    root.textContent='';
+    var board=el('div','board');
+    b.columns.forEach(function(col,idx){
+      var cards=visibleCards().filter(function(c){ return c.colId===col.id; }).sort(byOrder);
+      var colEl=el('section','col'); colEl.dataset.col=col.id;
+      var head=el('header','col-head');
+      var h2=el('h2',null,col.title); h2.title=col.title;
+      head.appendChild(h2);
+      var count=el('span','col-count',String(cards.length));
+      if(col.wip>0&&cards.length>col.wip){ count.classList.add('over-limit'); count.title='Límite WIP: '+col.wip; }
+      head.appendChild(count);
+      var ops=el('div','col-ops');
+      if(idx>0) ops.appendChild(button('‹','Mover columna a la izquierda','',function(){ moveColumn(idx,-1); }));
+      if(idx<b.columns.length-1) ops.appendChild(button('›','Mover columna a la derecha','',function(){ moveColumn(idx,1); }));
+      ops.appendChild(button('✎','Editar columna','',function(){ openCol(idx); }));
+      ops.appendChild(button('🗑','Eliminar columna','',function(){ delColumn(idx); }));
+      head.appendChild(ops);
+      colEl.appendChild(head);
+      var body=el('div','col-body');
+      body.dataset.col=col.id;
+      cards.forEach(function(c){ body.appendChild(buildCard(c)); });
+      body.addEventListener('dragover',function(e){ if(!dragId) return; e.preventDefault(); body.classList.add('over'); });
+      body.addEventListener('dragleave',function(e){ if(e.target===body) body.classList.remove('over'); });
+      body.addEventListener('drop',function(e){
+        e.preventDefault(); body.classList.remove('over');
+        if(!dragId) return;
+        var id=dragId; dragId=null;
+        moveToColumn(id,col.id,dropIndex(body,e.clientY));
+      });
+      colEl.appendChild(body);
+      var form=el('form','quick');
+      var input=el('input'); input.placeholder='＋ Nueva tarjeta';
+      input.setAttribute('aria-label','Nueva tarjeta en '+col.title);
+      input.autocomplete='off';
+      var add=el('button',null,'＋'); add.type='submit'; add.setAttribute('aria-label','Añadir tarjeta');
+      form.appendChild(input); form.appendChild(add);
+      form.addEventListener('submit',function(e){
+        e.preventDefault();
+        var title=input.value.trim(); if(!title) return;
+        addCard(title,col.id); input.value=''; input.focus();
+      });
+      colEl.appendChild(form);
+      board.appendChild(colEl);
+    });
+    var addCol=el('button','btn add-col','＋ Columna');
+    addCol.type='button';
+    addCol.addEventListener('click',function(){ openCol(-1); });
+    board.appendChild(addCol);
+    root.appendChild(board);
+    if(!b.cards.filter(function(c){ return !c.archived; }).length){
+      var empty=el('div','empty','Este tablero está vacío. Crea una tarjeta con el campo de cada columna o con «＋ Tarea».');
+      root.appendChild(empty);
+    }
+  }
+  function dropIndex(body,y){
+    var cards=Array.prototype.slice.call(body.querySelectorAll('.card:not(.dragging)'));
+    var i, r;
+    for(i=0;i<cards.length;i++){
+      r=cards[i].getBoundingClientRect();
+      if(y<r.top+r.height/2) return i;
+    }
+    return cards.length;
+  }
+  /* ---------- operaciones de tarjetas ---------- */
+  function addCard(title,colId,due){
+    var b=curBoard(), col=columnOf(b,colId)||b.columns[0];
+    var max=b.cards.filter(function(c){ return c.colId===col.id; }).reduce(function(m,c){ return Math.max(m,c.order||0); },0);
+    var c=makeCard({title:title,colId:col.id,order:max+10,due:due||'',priority:'media'});
+    if(col.done) c.doneAt=new Date().toISOString();
+    mutate(function(){ b.cards.push(c); });
+    toast('Tarjeta creada');
+    return c;
+  }
+  function normalizeOrders(b,colId){
+    b.cards.filter(function(c){ return c.colId===colId; }).sort(byOrder).forEach(function(c,i){ c.order=(i+1)*10; });
+  }
+  function moveToColumn(id,colId,idx){
+    var b=curBoard(), c=b.cards.filter(function(x){ return x.id===id; })[0];
+    if(!c) return;
+    var oldCol=c.colId;
+    var vis=visibleCards().filter(function(x){ return x.colId===colId&&x.id!==id; }).sort(byOrder);
+    var ord;
+    if(!vis.length) ord=10;
+    else if(idx<=0) ord=vis[0].order-10;
+    else if(idx>=vis.length) ord=vis[vis.length-1].order+10;
+    else ord=(vis[idx-1].order+vis[idx].order)/2;
+    mutate(function(){
+      c.colId=colId; c.order=ord; c.updatedAt=new Date().toISOString();
+      var dest=columnOf(b,colId);
+      if(dest&&dest.done){ if(!c.doneAt) c.doneAt=new Date().toISOString(); }
+      else c.doneAt=null;
+      normalizeOrders(b,oldCol);
+      if(oldCol!==colId) normalizeOrders(b,colId);
+    });
+  }
+  function moveCardColumn(id,dir){
+    var b=curBoard(), c=b.cards.filter(function(x){ return x.id===id; })[0];
+    if(!c) return;
+    var i=b.columns.map(function(k){ return k.id; }).indexOf(c.colId), j=i+dir;
+    if(j<0||j>=b.columns.length) return;
+    moveToColumn(id,b.columns[j].id,99999);
+  }
+  function moveCardOrder(id,dir){
+    var b=curBoard(), c=b.cards.filter(function(x){ return x.id===id; })[0];
+    if(!c) return;
+    var list=b.cards.filter(function(x){ return x.colId===c.colId&&!x.archived; }).sort(byOrder);
+    var i=list.indexOf(c), j=i+dir;
+    if(j<0||j>=list.length) return;
+    moveToColumn(id,c.colId,j);
+  }
+  function moveColumn(idx,dir){
+    var b=curBoard(); var j=idx+dir;
+    if(j<0||j>=b.columns.length) return;
+    mutate(function(){ var x=b.columns.splice(idx,1)[0]; b.columns.splice(j,0,x); });
+  }
+  function delColumn(idx){
+    var b=curBoard(), col=b.columns[idx];
+    if(b.columns.length<=1){ toast('Debe quedar al menos una columna'); return; }
+    var n=b.cards.filter(function(c){ return c.colId===col.id; }).length;
+    if(!confirm('¿Eliminar la columna «'+col.title+'»'+(n?' y mover sus '+n+' tarjetas a la primera columna?':'?'))) return;
+    mutate(function(){
+      var dest=b.columns.filter(function(_,i){ return i!==idx; })[0];
+      b.cards.forEach(function(c){ if(c.colId===col.id) c.colId=dest.id; });
+      b.columns.splice(idx,1);
+      if(!b.columns.some(function(k){ return k.done; })) b.columns[b.columns.length-1].done=true;
+      normalizeOrders(b,dest.id);
+    });
+  }
+
+  /* ---------- agenda ---------- */
+  function renderAgenda(){
+    var root=$('viewAgenda'); root.textContent='';
+    var cards=visibleCards();
+    if(!cards.length){ root.appendChild(el('div','empty','No hay tarjetas con los filtros actuales.')); return; }
+    var groups=[], map={};
+    function bucket(c){
+      if(isOverdue(c)) return 'Vencidas';
+      var d=parseDue(c.due);
+      if(!d) return 'Sin fecha';
+      var now=new Date(), t=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+      var day=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+      var diff=Math.round((day-t)/86400000);
+      if(diff===0) return 'Hoy';
+      if(diff===1) return 'Mañana';
+      if(diff>1&&diff<=7) return 'Próximos 7 días';
+      if(diff<0) return 'Atrasadas';
+      return 'Más adelante';
+    }
+    cards.sort(function(a,b){
+      var da=parseDue(a.due), db=parseDue(b.due);
+      if(!da&&!db) return byOrder(a,b);
+      if(!da) return 1; if(!db) return -1;
+      return da-db;
+    });
+    cards.forEach(function(c){
+      var k=bucket(c);
+      if(!map[k]){ map[k]=[]; groups.push(k); }
+      map[k].push(c);
+    });
+    var order=['Vencidas','Atrasadas','Hoy','Mañana','Próximos 7 días','Más adelante','Sin fecha'];
+    groups.sort(function(a,b){ return order.indexOf(a)-order.indexOf(b); });
+    groups.forEach(function(k){
+      var sec=el('section','agenda-day');
+      sec.appendChild(el('h2',null,k+' · '+map[k].length));
+      map[k].forEach(function(c){
+        var row=el('div','agenda-row p-'+c.priority);
+        row.tabIndex=0; row.setAttribute('role','button');
+        row.setAttribute('aria-label','Abrir '+c.title);
+        row.appendChild(el('h3',null,c.title));
+        var col=columnOf(curBoard(),c.colId);
+        row.appendChild(el('span','where',col?col.title:'—'));
+        row.appendChild(el('span','when',c.due?fmtDue(c.due):'sin fecha'));
+        row.addEventListener('click',function(){ openCard(c.id); });
+        row.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openCard(c.id); } });
+        sec.appendChild(row);
+      });
+      root.appendChild(sec);
+    });
+  }
+
+  /* ---------- calendario ---------- */
+  function renderCalendar(){
+    var root=$('viewCalendar'); root.textContent='';
+    if(!data.ui.cal) data.ui.cal=monthKey(new Date());
+    var parts=data.ui.cal.split('-'), y=+parts[0], m=+parts[1]-1;
+    var first=new Date(y,m,1), start=(first.getDay()+6)%7;
+    var days=new Date(y,m+1,0).getDate();
+    var prevDays=new Date(y,m,0).getDate();
+    var bar=el('div','calbar');
+    bar.appendChild(button('‹','Mes anterior','icon',function(){ shiftMonth(-1); }));
+    var title=el('h2',null,first.toLocaleDateString('es-CL',{month:'long',year:'numeric'}));
+    bar.appendChild(title);
+    bar.appendChild(button('›','Mes siguiente','icon',function(){ shiftMonth(1); }));
+    bar.appendChild(button('Hoy','Ir al mes actual','tiny',function(){
+      data.ui.cal=monthKey(new Date()); save(); renderCalendar();
+    }));
+    root.appendChild(bar);
+    var wd=el('div','weekdays');
+    ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].forEach(function(d){ wd.appendChild(el('div',null,d)); });
+    root.appendChild(wd);
+    var cal=el('div','cal'), total=42, i;
+    var all=visibleCards();
+    for(i=0;i<total;i++){
+      var d=new Date(y,m,1-start+i);
+      var cell=el('div','cal-cell');
+      if(d.getMonth()!==m) cell.classList.add('out');
+      if(isSameDay(d,new Date())) cell.classList.add('today');
+      var day=el('div','cal-day');
+      day.appendChild(el('span',null,String(d.getDate())));
+      var add=button('＋','Nueva tarjeta el '+d.toLocaleDateString('es-CL'),'',(function(dd){
+        return function(){ openCard(null,{due:localDT(new Date(dd.getFullYear(),dd.getMonth(),dd.getDate(),9,0))}); };
+      })(d));
+      add.classList.add('cal-add');
+      day.appendChild(add);
+      cell.appendChild(day);
+      var cards=all.filter(function(c){
+        var cdd=parseDue(c.due); return cdd&&isSameDay(cdd,d);
+      }).sort(byOrder);
+      cards.slice(0,3).forEach(function(c){
+        var chip=el('div','cal-chip p-'+c.priority,c.title);
+        if(isDone(c)) chip.classList.add('done');
+        chip.title=c.title+' · '+fmtDue(c.due);
+        chip.addEventListener('click',function(){ openCard(c.id); });
+        cell.appendChild(chip);
+      });
+      if(cards.length>3) cell.appendChild(el('div','cal-more','+'+(cards.length-3)+' más'));
+      cal.appendChild(cell);
+    }
+    root.appendChild(cal);
+  }
+  function shiftMonth(dir){
+    var parts=data.ui.cal.split('-'), d=new Date(+parts[0],+parts[1]-1+dir,1);
+    data.ui.cal=monthKey(d); save(); renderCalendar();
+  }
+
+  /* ---------- archivo ---------- */
+  function renderArchive(){
+    var root=$('viewArchive'); root.textContent='';
+    var cards=curBoard().cards.filter(function(c){ return c.archived; })
+      .sort(function(a,b){ return String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')); });
+    if(!cards.length){ root.appendChild(el('div','empty','El archivo está vacío. Las tarjetas archivadas aparecen aquí.')); return; }
+    cards.forEach(function(c){
+      var row=el('div','archive-row');
+      row.appendChild(el('h3',null,c.title));
+      var col=columnOf(curBoard(),c.colId);
+      row.appendChild(el('span','where',col?col.title:'—'));
+      row.appendChild(button('Restaurar','Restaurar tarjeta','tiny',function(){
+        mutate(function(){ c.archived=false; c.updatedAt=new Date().toISOString(); });
+        toast('Tarjeta restaurada');
+      }));
+      row.appendChild(button('Eliminar','Eliminar definitivamente','tiny',function(){
+        if(!confirm('¿Eliminar «'+c.title+'» definitivamente?')) return;
+        mutate(function(){ var b=curBoard(); b.cards=b.cards.filter(function(x){ return x.id!==c.id; }); });
+      }));
+      root.appendChild(row);
+    });
+  }
+  function setView(v){
+    data.ui.view=v; save(); renderTabs(); renderView();
+  }
+  /* ---------- editor de tarjeta ---------- */
+  function buildColOptions(selected){
+    var sel=$('cCol'); sel.textContent='';
+    curBoard().columns.forEach(function(col){
+      var o=new Option(col.title,col.id); o.selected=col.id===selected; sel.appendChild(o);
+    });
+  }
+  function renderChecklistDraft(){
+    var box=$('checkList'); box.textContent='';
+    if(!draftCheck.length){
+      box.appendChild(el('div','meta','Sin ítems todavía.'));
+      return;
+    }
+    draftCheck.forEach(function(it,idx){
+      var row=el('div','chk-row'+(it.done?' done':''));
+      var cb=el('input'); cb.type='checkbox'; cb.checked=it.done;
+      cb.setAttribute('aria-label','Hecho: '+it.text);
+      cb.addEventListener('change',function(){ it.done=cb.checked; renderChecklistDraft(); });
+      var tx=el('input'); tx.type='text'; tx.value=it.text; tx.maxLength=160;
+      tx.setAttribute('aria-label','Texto del ítem');
+      tx.addEventListener('input',function(){ it.text=tx.value; });
+      var del=button('×','Quitar ítem','',function(){ draftCheck.splice(idx,1); renderChecklistDraft(); });
+      row.appendChild(cb); row.appendChild(tx); row.appendChild(del);
+      box.appendChild(row);
+    });
+  }
+  function openCard(id,opts){
+    opts=opts||{};
+    var b=curBoard(), c=id?b.cards.filter(function(x){ return x.id===id; })[0]:null;
+    editing=c?c.id:null;
+    draftCheck=c?clone(c.checklist):[];
+    $('cardTitle').textContent=c?'Editar tarjeta':'Nueva tarjeta';
+    $('cTitle').value=c?c.title:'';
+    buildColOptions(c?c.colId:(opts.colId||b.columns[0].id));
+    $('cPrio').value=c?c.priority:(opts.priority||'media');
+    $('cDue').value=c?c.due:(opts.due||'');
+    $('cRemind').value=(c&&c.remind!=null)?String(c.remind):'';
+    $('cOwner').value=c?c.owner:'';
+    $('cTags').value=c?c.tags.join(', '):'';
+    $('cNotes').value=c?c.notes:'';
+    renderChecklistDraft();
+    $('cMeta').textContent=c
+      ? 'Creada '+fmtDue(c.createdAt)+' · Actualizada '+fmtDue(c.updatedAt)
+      : 'La tarjeta se guarda en este navegador.';
+    $('cArchive').textContent=(c&&c.archived)?'Restaurar':'Archivar';
+    $('cArchive').disabled=!c; $('cDup').disabled=!c; $('cDel').disabled=!c;
+    $('cardDlg').showModal();
+    setTimeout(function(){ $('cTitle').focus(); },30);
+  }
+  function saveCard(e){
+    e.preventDefault();
+    var title=$('cTitle').value.trim();
+    if(!title){ $('cTitle').focus(); return; }
+    var b=curBoard(), colId=$('cCol').value, col=columnOf(b,colId);
+    var remindVal=$('cRemind').value;
+    var fields={
+      title:title,
+      notes:$('cNotes').value.trim(),
+      priority:$('cPrio').value,
+      colId:colId,
+      due:$('cDue').value||'',
+      remind:remindVal===''?null:+remindVal,
+      owner:$('cOwner').value.trim(),
+      tags:$('cTags').value.split(',').map(function(s){ return s.trim(); }).filter(Boolean).slice(0,8)
+    };
+    var isNew=!editing;
+    var c=isNew?null:b.cards.filter(function(x){ return x.id===editing; })[0];
+    if(!isNew&&!c) return;
+    mutate(function(){
+      if(isNew){
+        var max=b.cards.filter(function(x){ return x.colId===colId; }).reduce(function(m,x){ return Math.max(m,x.order||0); },0);
+        c=makeCard(fields); c.order=max+10; c.checklist=clone(draftCheck); b.cards.push(c);
+      } else {
+        var oldDue=c.due, oldRem=c.remind;
+        Object.assign(c,fields);
+        c.checklist=clone(draftCheck);
+        c.updatedAt=new Date().toISOString();
+        if(c.due!==oldDue||c.remind!==oldRem){ c.notified=false; c.snoozedUntil=0; }
+      }
+      if(col&&col.done){ if(!c.doneAt) c.doneAt=new Date().toISOString(); }
+      else c.doneAt=null;
+    });
+    $('cardDlg').close();
+    toast(isNew?'Tarjeta creada':'Tarjeta guardada');
+  }
+
+  /* ---------- editor de columna ---------- */
+  function openCol(idx){
+    colEditing=idx;
+    var col=idx>=0?curBoard().columns[idx]:{title:'',wip:0,done:false};
+    $('colName').value=col.title;
+    $('colWip').value=col.wip||'';
+    $('colDone').checked=!!col.done;
+    $('colDlg').showModal();
+    setTimeout(function(){ $('colName').focus(); },30);
+  }
+  function saveCol(e){
+    e.preventDefault();
+    var name=$('colName').value.trim();
+    if(!name) return;
+    var wip=+$('colWip').value||0, done=$('colDone').checked, b=curBoard();
+    mutate(function(){
+      if(colEditing>=0){
+        var col=b.columns[colEditing];
+        col.title=name; col.wip=wip;
+        if(done){ b.columns.forEach(function(k){ k.done=(k===col); }); }
+        else { col.done=false; if(!b.columns.some(function(k){ return k.done; })) b.columns[b.columns.length-1].done=true; }
+      } else {
+        var nc={id:uid('k'),title:name,wip:wip,done:done};
+        if(done) b.columns.forEach(function(k){ k.done=false; });
+        b.columns.push(nc);
+      }
+    });
+    $('colDlg').close();
+  }
+
+  /* ---------- acciones de tablero ---------- */
+  function slug(s){ return (s||'tablero').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'tablero'; }
+  function newBoardAction(){
+    var name=prompt('Nombre del tablero:','Nuevo tablero');
+    if(!name) return;
+    var b=newBoard(name.trim()||'Tablero');
+    mutate(function(){ data.boards.push(b); data.active=b.id; });
+  }
+  function renameBoardAction(){
+    var b=curBoard(), name=prompt('Nombre del tablero:',b.name);
+    if(!name||!name.trim()) return;
+    mutate(function(){ b.name=name.trim(); });
+  }
+  function duplicateBoardAction(){
+    var b=curBoard(), copy=clone(b);
+    copy.id=uid('b'); copy.name=b.name+' (copia)';
+    copy.cards.forEach(function(c){ c.id=uid('c'); c.checklist.forEach(function(i){ i.id=uid('i'); }); });
+    mutate(function(){ data.boards.push(copy); data.active=copy.id; });
+    toast('Tablero duplicado');
+  }
+  function deleteBoardAction(){
+    var b=curBoard();
+    if(!confirm('¿Eliminar el tablero «'+b.name+'» y todas sus tarjetas?')) return;
+    mutate(function(){
+      data.boards=data.boards.filter(function(x){ return x.id!==b.id; });
+      if(!data.boards.length) data.boards=[newBoard('Mi tablero')];
+      data.active=data.boards[0].id;
+    });
+  }
+  function undo(){
+    if(!history.length){ toast('Nada que deshacer'); return; }
+    future.push(JSON.stringify(data));
+    data=JSON.parse(history.pop());
+    save(); renderAll(); toast('Deshecho');
+  }
+  function redo(){
+    if(!future.length){ toast('Nada que rehacer'); return; }
+    history.push(JSON.stringify(data));
+    data=JSON.parse(future.pop());
+    save(); renderAll(); toast('Rehecho');
+  }
+  /* ---------- recordatorios ---------- */
+  function remindAt(c){
+    if(!c.due) return 0;
+    if(c.snoozedUntil&&c.snoozedUntil>Date.now()) return c.snoozedUntil;
+    var d=parseDue(c.due);
+    if(!d) return 0;
+    return d.getTime()-(+c.remind||0)*60000;
+  }
+  function checkReminders(){
+    var changed=false;
+    data.boards.forEach(function(b){
+      b.cards.forEach(function(c){
+        if(c.archived||c.remind==null||c.notified||!c.due) return;
+        var col=columnOf(b,c.colId);
+        if(col&&col.done) return;
+        var t=remindAt(c);
+        if(t&&t<=Date.now()){
+          c.notified=true; changed=true;
+          showReminder(b,c); browserNotify(b,c);
+        }
+      });
+    });
+    if(changed) save();
+  }
+  function showReminder(b,c){
+    var box=$('reminders');
+    var old=document.getElementById('rem-'+c.id); if(old) old.remove();
+    var div=el('div','reminder'); div.id='rem-'+c.id;
+    div.appendChild(el('b',null,'Recordatorio · '+b.name));
+    div.appendChild(el('p',null,c.title+(c.due?' · '+fmtDue(c.due):'')));
+    var acts=el('div','acts');
+    acts.appendChild(button('Posponer 10 min','','',function(){ snooze(c,10); div.remove(); }));
+    acts.appendChild(button('Posponer 1 h','','',function(){ snooze(c,60); div.remove(); }));
+    acts.appendChild(button('Descartar','','',function(){ div.remove(); }));
+    div.appendChild(acts);
+    box.appendChild(div);
+  }
+  function snooze(c,mins){
+    c.snoozedUntil=Date.now()+mins*60000; c.notified=false; save();
+    toast('Recordatorio pospuesto '+mins+' min');
+  }
+  function browserNotify(b,c){
+    if(!('Notification' in window)||Notification.permission!=='granted') return;
+    try{
+      var n=new Notification('Tarea: '+c.title,{body:b.name+(c.due?' · '+fmtDue(c.due):''),tag:c.id});
+      n.onclick=function(){ window.focus(); n.close(); };
+    }catch(e){}
+  }
+  function askNotify(){
+    if(!('Notification' in window)){ toast('Este navegador no admite avisos'); return; }
+    Notification.requestPermission().then(function(p){
+      toast(p==='granted'?'Avisos del navegador activados':'Permiso de avisos no concedido');
+    });
+  }
+
+  /* ---------- exportaciones ---------- */
+  function buildMarkdown(){
+    var b=curBoard(), out=['# '+b.name,''];
+    b.columns.forEach(function(col){
+      var cards=b.cards.filter(function(c){ return !c.archived&&c.colId===col.id; }).sort(byOrder);
+      out.push('## '+col.title+' ('+cards.length+')','');
+      cards.forEach(function(c){
+        out.push('- ['+(col.done?'x':' ')+'] '+c.title+(c.due?' — '+fmtDue(c.due):''));
+        if(c.tags.length) out.push('  - etiquetas: '+c.tags.join(', '));
+        if(c.owner) out.push('  - responsable: '+c.owner);
+        if(c.notes) out.push('  - notas: '+c.notes.replace(/\n/g,' '));
+        c.checklist.forEach(function(it){ out.push('  - ['+(it.done?'x':' ')+'] '+it.text); });
+      });
+      out.push('');
+    });
+    return out.join('\n');
+  }
+  function pad2(n){ return String(n).padStart(2,'0'); }
+  function icsDate(s){
+    var d=parseDue(s); if(!d||isNaN(d)) return '';
+    return d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate())+'T'+pad2(d.getHours())+pad2(d.getMinutes())+'00';
+  }
+  function icsStamp(){
+    var d=new Date();
+    return d.getUTCFullYear()+pad2(d.getUTCMonth()+1)+pad2(d.getUTCDate())+'T'+pad2(d.getUTCHours())+pad2(d.getUTCMinutes())+pad2(d.getUTCSeconds())+'Z';
+  }
+  function icsEsc(s){
+    return String(s||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+  }
+  function foldLine(line){
+    var out='';
+    while(line.length>72){ out+=line.slice(0,72)+'\r\n '; line=line.slice(72); }
+    return out+line;
+  }
+  function buildICS(){
+    var b=curBoard();
+    var lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Antarquia//Kanban//ES','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:'+icsEsc(b.name)];
+    b.cards.filter(function(c){ return !c.archived&&c.due; }).forEach(function(c){
+      var col=columnOf(b,c.colId);
+      lines.push('BEGIN:VEVENT');
+      lines.push('UID:'+c.id+'@utils.antarquia.cl');
+      lines.push('DTSTAMP:'+icsStamp());
+      lines.push('DTSTART:'+icsDate(c.due));
+      lines.push('SUMMARY:'+icsEsc(c.title));
+      var desc=[];
+      if(c.notes) desc.push(c.notes);
+      if(c.owner) desc.push('Responsable: '+c.owner);
+      desc=desc.concat(c.checklist.map(function(it){ return (it.done?'[x] ':'[ ] ')+it.text; }));
+      if(desc.length) lines.push('DESCRIPTION:'+icsEsc(desc.join('\n')));
+      var cats=[];
+      if(col) cats.push(col.title);
+      cats=cats.concat(c.tags);
+      if(cats.length) lines.push('CATEGORIES:'+icsEsc(cats.join(',')));
+      lines.push('STATUS:'+(isDone(c)?'COMPLETED':'CONFIRMED'));
+      lines.push('PRIORITY:'+({urgente:1,alta:3,media:5,baja:9}[c.priority]||5));
+      if(c.remind!=null){
+        lines.push('BEGIN:VALARM');
+        lines.push('ACTION:DISPLAY');
+        lines.push('DESCRIPTION:'+icsEsc(c.title));
+        lines.push('TRIGGER:'+(+c.remind===0?'PT0S':'-PT'+c.remind+'M'));
+        lines.push('END:VALARM');
+      }
+      lines.push('END:VEVENT');
+    });
+    lines.push('END:VCALENDAR');
+    return lines.map(foldLine).join('\r\n');
+  }
+  function exportJSON(){
+    download('kanban-'+slug(curBoard().name)+'.json',JSON.stringify(data,null,2),'application/json');
+    toast('Respaldo JSON descargado');
+  }
+  function exportMarkdown(){
+    download('kanban-'+slug(curBoard().name)+'.md',buildMarkdown(),'text/markdown');
+    toast('Markdown descargado');
+  }
+  function exportICS(){
+    var b=curBoard(), n=b.cards.filter(function(c){ return !c.archived&&c.due; }).length;
+    if(!n){ toast('No hay tarjetas con fecha'); return; }
+    download('kanban-'+slug(b.name)+'.ics',buildICS(),'text/calendar');
+    toast(n+' tareas exportadas al calendario');
+  }
+  function importFile(file){
+    if(!file) return;
+    var reader=new FileReader();
+    reader.onload=function(){
+      try{
+        var nd=normalize(JSON.parse(reader.result));
+        if(!confirm('Se reemplazará el tablero actual por el respaldo importado. ¿Continuar?')) return;
+        snapshot(); data=nd; save(); renderAll(); toast('Respaldo importado');
+      }catch(e){ alert('El archivo no es un respaldo JSON válido.'); }
+    };
+    reader.readAsText(file);
+  }
+  function closeMenu(){
+    $('menu').hidden=true; $('btnMenu').setAttribute('aria-expanded','false');
+  }
+  /* ---------- eventos ---------- */
+  function addCheck(){
+    var t=$('checkNew').value.trim(); if(!t) return;
+    draftCheck.push({id:uid('i'),text:t,done:false});
+    $('checkNew').value=''; renderChecklistDraft(); $('checkNew').focus();
+  }
+  function bindEvents(){
+    $('boardSel').addEventListener('change',function(){ data.active=this.value; save(); renderAll(); });
+    $('boardNew').addEventListener('click',newBoardAction);
+    $('boardRename').addEventListener('click',renameBoardAction);
+    $('boardDup').addEventListener('click',duplicateBoardAction);
+    $('boardDel').addEventListener('click',deleteBoardAction);
+
+    Array.prototype.forEach.call($$('.views [data-view]'),function(b){
+      b.addEventListener('click',function(){ setView(b.dataset.view); });
+    });
+
+    var ft;
+    $('q').addEventListener('input',function(){
+      data.ui.q=this.value; save();
+      clearTimeout(ft); ft=setTimeout(function(){ renderView(); renderStats(); },110);
+    });
+    $('fPrio').addEventListener('change',function(){ data.ui.prio=this.value; save(); renderView(); renderStats(); });
+    $('fTag').addEventListener('change',function(){ data.ui.tag=this.value; save(); renderView(); renderStats(); });
+    $('fOverdue').addEventListener('change',function(){ data.ui.overdue=this.checked; save(); renderView(); renderStats(); });
+
+    $('btnNew').addEventListener('click',function(){ openCard(null); });
+    $('btnUndo').addEventListener('click',undo);
+    $('btnRedo').addEventListener('click',redo);
+    $('btnMenu').addEventListener('click',function(){
+      var m=$('menu'); m.hidden=!m.hidden;
+      this.setAttribute('aria-expanded',String(!m.hidden));
+    });
+    document.addEventListener('click',function(e){
+      if(!e.target.closest('#menu')&&!e.target.closest('#btnMenu')) closeMenu();
+    });
+
+    $('cardForm').addEventListener('submit',saveCard);
+    $('cardClose').addEventListener('click',function(){ $('cardDlg').close(); });
+    $('cCancel').addEventListener('click',function(){ $('cardDlg').close(); });
+    $('checkAdd').addEventListener('click',addCheck);
+    $('checkNew').addEventListener('keydown',function(e){
+      if(e.key==='Enter'){ e.preventDefault(); addCheck(); }
+    });
+    $('cardDlg').addEventListener('close',function(){ editing=null; draftCheck=[]; });
+    $('cDel').addEventListener('click',function(){
+      var c=curBoard().cards.filter(function(x){ return x.id===editing; })[0];
+      if(!c||!confirm('¿Eliminar «'+c.title+'»?')) return;
+      mutate(function(){ var b=curBoard(); b.cards=b.cards.filter(function(x){ return x.id!==c.id; }); });
+      $('cardDlg').close(); toast('Tarjeta eliminada');
+    });
+    $('cDup').addEventListener('click',function(){
+      var b=curBoard(), c=b.cards.filter(function(x){ return x.id===editing; })[0];
+      if(!c) return;
+      var copy=clone(c);
+      copy.id=uid('c'); copy.title=c.title+' (copia)';
+      copy.checklist.forEach(function(i){ i.id=uid('i'); });
+      copy.createdAt=new Date().toISOString(); copy.updatedAt=copy.createdAt;
+      copy.notified=false; copy.snoozedUntil=0; copy.doneAt=null;
+      var max=b.cards.filter(function(x){ return x.colId===c.colId; }).reduce(function(m,x){ return Math.max(m,x.order||0); },0);
+      copy.order=max+10;
+      mutate(function(){ b.cards.push(copy); });
+      $('cardDlg').close(); toast('Tarjeta duplicada');
+    });
+    $('cArchive').addEventListener('click',function(){
+      var c=curBoard().cards.filter(function(x){ return x.id===editing; })[0];
+      if(!c) return;
+      mutate(function(){ c.archived=!c.archived; c.updatedAt=new Date().toISOString(); });
+      $('cardDlg').close();
+      toast(c.archived?'Tarjeta archivada':'Tarjeta restaurada');
+    });
+
+    $('colForm').addEventListener('submit',saveCol);
+    $('colClose').addEventListener('click',function(){ $('colDlg').close(); });
+    $('colCancel').addEventListener('click',function(){ $('colDlg').close(); });
+    $('colDlg').addEventListener('close',function(){ colEditing=null; });
+
+    $('exportJson').addEventListener('click',function(){ closeMenu(); exportJSON(); });
+    $('exportMd').addEventListener('click',function(){ closeMenu(); exportMarkdown(); });
+    $('exportIcs').addEventListener('click',function(){ closeMenu(); exportICS(); });
+    $('importJson').addEventListener('click',function(){ closeMenu(); $('fileJson').click(); });
+    $('fileJson').addEventListener('change',function(e){ importFile(e.target.files[0]); e.target.value=''; });
+    $('notifyPerm').addEventListener('click',function(){ closeMenu(); askNotify(); });
+    $('archiveClear').addEventListener('click',function(){
+      closeMenu();
+      var b=curBoard(), n=b.cards.filter(function(c){ return c.archived; }).length;
+      if(!n){ toast('El archivo está vacío'); return; }
+      if(!confirm('¿Eliminar definitivamente '+n+' tarjetas archivadas?')) return;
+      mutate(function(){ b.cards=b.cards.filter(function(c){ return !c.archived; }); });
+      toast('Archivo vaciado');
+    });
+
+    document.addEventListener('keydown',function(e){
+      var target=e.target, tag=(target.tagName||'').toLowerCase();
+      var typing=tag==='input'||tag==='textarea'||tag==='select'||target.isContentEditable;
+      var dlg=!!document.querySelector('dialog[open]');
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!typing){
+        e.preventDefault(); if(e.shiftKey) redo(); else undo(); return;
+      }
+      if(typing||dlg) return;
+      if(e.key==='n'||e.key==='N'){ e.preventDefault(); openCard(null); }
+      else if(e.key==='/'){ e.preventDefault(); $('q').focus(); }
+    });
+  }
+
+  /* ---------- arranque ---------- */
+  data=loadData();
+  if(['board','agenda','calendar','archive'].indexOf(data.ui.view)<0) data.ui.view='board';
+  save();
+  bindEvents();
+  renderAll();
+  setTimeout(checkReminders,900);
+  setInterval(checkReminders,30000);
+
+  window.__kanban={
+    getData:function(){ return data; },
+    openCard:openCard,
+    addCard:addCard,
+    renderAll:renderAll,
+    checkReminders:checkReminders,
+    buildICS:buildICS,
+    buildMarkdown:buildMarkdown
+  };
+})();
+</script>
+</body>
+</html>

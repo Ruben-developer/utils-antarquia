@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QR Sello — Utils Antarquía</title>
+<meta name="description" content="Genera un QR circular tipo sello: QR legible, trama decorativa, anillo y dos frases en arco. Descarga PNG o SVG y verifica la lectura en el navegador.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,4 92,27 92,73 50,96 8,73 8,27' fill='%23ffc800'/%3E%3Cpolygon points='50,14 84,33 84,67 50,86 16,67 16,33' fill='%230a0a0a'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0a0a0a; --panel:#121212; --fg:#f4f1e6; --mut:#8b8672;
+  --line:#2b2300; --line-2:#3d3522; --accent:#ffc800; --dim:#4a4530;
+  --display:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --hex:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='62'%3E%3Cpath d='M0 31L18 5H54L72 31L54 57H18Z' fill='none' stroke='%23ffc800' stroke-width='1'/%3E%3C/svg%3E");
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:radial-gradient(ellipse at 50% 0%, #1a1500 0%, var(--bg) 58%), var(--bg);
+  color:var(--fg);font-family:var(--mono);font-size:14px;line-height:1.55;
+  padding:24px max(16px,env(safe-area-inset-left,0px)) 56px max(16px,env(safe-area-inset-right,0px));
+}
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background-image:var(--hex),var(--hex);background-size:72px 62px;background-position:0 0,36px 31px;opacity:.14}
+.wrap{max-width:1120px;margin:0 auto;position:relative;z-index:1}
+.top{margin:0 0 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.top a{font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--fg);text-decoration:none;background:var(--panel);border:1px solid var(--line-2);padding:8px 14px}
+.top a:hover,.top a:focus-visible{background:var(--accent);border-color:var(--accent);color:#000}
+.brand{font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
+.brand b{color:var(--accent)}
+header{display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:26px}
+.hexico{position:relative;flex:0 0 auto;width:58px;height:66px;background:var(--accent);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:grid;place-items:center}
+.hexico::before{content:"";position:absolute;inset:2px;background:var(--panel);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.hexico span{position:relative;font-size:26px;line-height:1}
+h1{font-family:var(--display);font-weight:900;font-size:clamp(30px,5.4vw,44px);line-height:1;letter-spacing:-.03em;text-transform:uppercase;margin:0}
+header p{margin:8px 0 0;color:var(--mut);font-size:12px;line-height:1.5}
+.grid{display:grid;gap:24px 30px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"input preview" "ctl ctl";align-items:start}
+.a-input{grid-area:input}.a-preview{grid-area:preview}.a-ctl{grid-area:ctl}
+@media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"input" "preview" "ctl"}}
+.lbl{display:block;font-weight:700;font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);margin:0 0 7px}
+textarea,input[type=text]{
+  width:100%;font:inherit;font-size:13px;line-height:1.45;padding:12px 14px;
+  border:1px solid var(--line-2);border-radius:0;background:#0a0906;color:var(--fg);
+}
+textarea{min-height:84px;resize:vertical;word-break:break-all}
+textarea:focus,input[type=text]:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(255,200,0,.14)}
+select{width:100%;font:inherit;font-size:12px;padding:9px 10px;border:1px solid var(--line-2);border-radius:0;background:#0a0906;color:var(--fg)}
+.fld + .fld{margin-top:12px}
+.btn{font:inherit;font-weight:700;font-size:10px;letter-spacing:.14em;text-transform:uppercase;padding:10px 15px;border:1px solid var(--line-2);background:transparent;color:var(--accent);cursor:pointer}
+.btn:hover:not(:disabled){background:var(--accent);border-color:var(--accent);color:#000}
+.btn.solid{background:var(--accent);border-color:var(--accent);color:#000}
+.btn.solid:hover:not(:disabled){background:#ffd83d;border-color:#ffd83d}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.ghost{color:var(--mut);border-color:var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;align-items:center}
+.stage{
+  background:conic-gradient(#e8e4d8 0 25%,#d6d1c2 0 50%,#e8e4d8 0 75%,#d6d1c2 0) 0 0/22px 22px;
+  border:1px solid var(--line-2);aspect-ratio:1;width:100%;display:block;overflow:hidden;
+}
+.stage canvas{width:100%;height:100%;display:block}
+.status{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:13px;min-height:3.2em}
+.badge{flex:none;font-weight:700;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;padding:3px 8px;border:1px solid var(--line-2)}
+.badge.ok{background:var(--accent);border-color:var(--accent);color:#000}
+.badge.warn{background:transparent;color:var(--mut);border-style:dashed}
+.meta{color:var(--mut);font-size:12px;margin-top:2px}
+.ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 24px;border-top:1px solid var(--line);padding-top:22px}
+@media (max-width:980px){.ctl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.ctl{grid-template-columns:1fr}}
+.sec h2{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--mut);margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.sec h2::before{content:"";width:7px;height:8px;flex:none;background:var(--accent);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.sec .lbl{margin-top:12px}
+.seg{display:flex;border:1px solid var(--line-2);flex-wrap:wrap}
+.seg button{flex:1;min-width:52px;font:inherit;font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:8px 5px;border:0;border-right:1px solid var(--line-2);background:transparent;color:var(--mut);cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#000}
+.rng{display:flex;align-items:center;gap:10px}
+input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:26px}
+.val{width:5ch;text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:var(--accent);font-size:12px}
+.colorpick{display:flex;gap:8px;flex-wrap:wrap}
+.colorpick label{flex:1;min-width:64px}
+input[type=color]{width:100%;height:36px;padding:0;border:1px solid #2a2411;background:#0b0b0b;cursor:pointer}
+.check{display:flex;align-items:center;gap:8px;margin-top:11px;font-size:11px;color:var(--mut);cursor:pointer}
+.check input{accent-color:var(--accent);width:15px;height:15px}
+.hint{color:var(--mut);font-size:11px;line-height:1.6;margin:7px 0 0}
+.note{margin-top:28px;padding-top:14px;border-top:1px solid var(--line);color:var(--mut);font-size:11.5px;line-height:1.7;max-width:74ch}
+.note b{color:var(--fg)}
+.progress{height:4px;background:#1b1a14;margin-top:8px;overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s ease}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="../index.html">← panal</a><span class="brand"><b>utils</b> / antarquía</span></div>
+  <header>
+    <div class="hexico" aria-hidden="true"><span>◎</span></div>
+    <div>
+      <h1>QR Sello</h1>
+      <p>Un QR legible dentro de un sello circular: trama, anillo y dos frases en arco.</p>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="a-input">
+      <div class="fld">
+        <label class="lbl" for="url">Contenido del QR</label>
+        <textarea id="url" spellcheck="false" autocomplete="off">https://antarquia.cl</textarea>
+      </div>
+      <div class="fld">
+        <label class="lbl" for="topText">Frase superior</label>
+        <input type="text" id="topText" value="UTILS ANTARQUÍA" maxlength="70" autocomplete="off">
+      </div>
+      <div class="fld">
+        <label class="lbl" for="botText">Frase inferior</label>
+        <input type="text" id="botText" value="HERRAMIENTAS LIBRES" maxlength="70" autocomplete="off">
+      </div>
+      <p class="hint">Las frases se ajustan solas al arco. Si el QR no se lee, usa «modo seguro» o baja la trama.</p>
+    </section>
+
+    <section class="a-preview">
+      <div class="stage">
+        <canvas id="cv" width="1400" height="1400" role="img" aria-label="QR con forma de sello circular"></canvas>
+      </div>
+      <div class="status" aria-live="polite">
+        <span class="badge" id="badge">…</span>
+        <div><div id="msg"></div><div class="meta" id="meta"></div></div>
+      </div>
+      <div class="row">
+        <select id="dlSize" aria-label="Tamaño de descarga">
+          <option value="1024">1024 px</option>
+          <option value="2048" selected>2048 px</option>
+          <option value="4096">4096 px</option>
+        </select>
+        <button class="btn solid" id="dlpng" type="button">PNG</button>
+        <button class="btn" id="dlsvg" type="button">SVG</button>
+      </div>
+      <p class="hint">Las esquinas fuera del sello salen transparentes en PNG. El SVG usa las fuentes del sistema para las frases.</p>
+    </section>
+
+    <section class="a-ctl ctl">
+      <div class="sec">
+        <h2>QR</h2>
+        <label class="lbl" for="qrRatio">Tamaño del QR en el sello</label>
+        <div class="rng"><input id="qrRatio" type="range" min="48" max="68" value="58"><span class="val" id="v-qrRatio">58%</span></div>
+        <label class="lbl" for="modSize">Grosor del módulo</label>
+        <div class="rng"><input id="modSize" type="range" min="60" max="100" value="86"><span class="val" id="v-modSize">86%</span></div>
+        <span class="lbl" id="l-mod">Forma del módulo</span>
+        <div class="seg" role="group" aria-labelledby="l-mod" id="seg-mod">
+          <button type="button" data-v="dot" aria-pressed="true">punto</button>
+          <button type="button" data-v="round" aria-pressed="false">redondo</button>
+          <button type="button" data-v="square" aria-pressed="false">cuadrado</button>
+        </div>
+        <span class="lbl" id="l-find">Localizadores</span>
+        <div class="seg" role="group" aria-labelledby="l-find" id="seg-find">
+          <button type="button" data-v="circle" aria-pressed="true">diana</button>
+          <button type="button" data-v="round" aria-pressed="false">redondo</button>
+          <button type="button" data-v="square" aria-pressed="false">cuadrado</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h2>Sello</h2>
+        <span class="lbl" id="l-pat">Trama decorativa</span>
+        <div class="seg" role="group" aria-labelledby="l-pat" id="seg-pat">
+          <button type="button" data-v="none" aria-pressed="false">ninguna</button>
+          <button type="button" data-v="dots" aria-pressed="false">puntos</button>
+          <button type="button" data-v="squares" aria-pressed="false">cuadros</button>
+          <button type="button" data-v="hex" aria-pressed="true">hexágonos</button>
+          <button type="button" data-v="rings" aria-pressed="false">anillos</button>
+          <button type="button" data-v="rays" aria-pressed="false">rayos</button>
+        </div>
+        <label class="lbl" for="patDensity">Densidad de la trama</label>
+        <div class="rng"><input id="patDensity" type="range" min="10" max="90" value="30"><span class="val" id="v-patDensity">30</span></div>
+        <label class="lbl" for="patOpacity">Opacidad de la trama</label>
+        <div class="rng"><input id="patOpacity" type="range" min="0" max="30" value="12"><span class="val" id="v-patOpacity">12%</span></div>
+        <label class="check"><input type="checkbox" id="patInside" checked> Trama también dentro del QR</label>
+        <label class="check"><input type="checkbox" id="ringOn" checked> Anillo exterior</label>
+        <label class="lbl" for="ringW">Grosor del anillo</label>
+        <div class="rng"><input id="ringW" type="range" min="2" max="18" value="5"><span class="val" id="v-ringW">5</span></div>
+        <span class="lbl" id="l-ring">Estilo del anillo</span>
+        <div class="seg" role="group" aria-labelledby="l-ring" id="seg-ring">
+          <button type="button" data-v="solid" aria-pressed="true">continuo</button>
+          <button type="button" data-v="dashed" aria-pressed="false">guiones</button>
+          <button type="button" data-v="double" aria-pressed="false">doble</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h2>Texto y color</h2>
+        <label class="lbl" for="font">Tipografía</label>
+        <select id="font">
+          <option value="sans" selected>Sans</option>
+          <option value="serif">Serif</option>
+          <option value="mono">Mono</option>
+        </select>
+        <label class="lbl" for="fsize">Tamaño de las frases</label>
+        <div class="rng"><input id="fsize" type="range" min="18" max="70" value="44"><span class="val" id="v-fsize">44</span></div>
+        <label class="lbl" for="track">Espaciado entre letras</label>
+        <div class="rng"><input id="track" type="range" min="0" max="14" value="3"><span class="val" id="v-track">3</span></div>
+        <label class="check"><input type="checkbox" id="upper" checked> Frases en mayúsculas</label>
+        <div class="colorpick">
+          <label><span class="lbl">Tinta</span><input type="color" id="ink" value="#111111"></label>
+          <label><span class="lbl">Papel</span><input type="color" id="paper" value="#f7f1e1"></label>
+          <label><span class="lbl">Acento</span><input type="color" id="accent" value="#ffc800"></label>
+        </div>
+        <label class="check"><input type="checkbox" id="outerTransparent" checked> Esquinas transparentes</label>
+        <div class="row">
+          <button class="btn" id="safe" type="button">Modo seguro</button>
+          <button class="btn ghost" id="reset" type="button">Restablecer</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <p class="note">
+    <b>Por qué el QR sigue siendo cuadrado por dentro:</b> los tres localizadores de las esquinas son lo que permite leerlo.
+    El sello conserva la rejilla, la zona de silencio y el nivel de corrección <b>H (30 %)</b>; el círculo se construye
+    alrededor con disco, trama, anillo y frases en arco. La trama se dibuja en las zonas claras y en el margen, nunca encima
+    de los módulos oscuros. Cada cambio se comprueba con un lector real (jsQR) en varios tamaños.
+  </p>
+</div>
+<script src="../assets/vendor/qrcode.js"></script>
+<script src="../assets/vendor/jsQR.js"></script>
+<script>
+(function(){
+  'use strict';
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+  var $ = function(id){ return document.getElementById(id); };
+  var REF = 1600;
+  var PREFS = 'utils.qr-sello.v1';
+  var FONTS = {
+    sans: '"Segoe UI",system-ui,-apple-system,Roboto,sans-serif',
+    serif: 'Georgia,"Times New Roman",serif',
+    mono: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace'
+  };
+  var DEFAULTS = {
+    text:'https://antarquia.cl', topText:'UTILS ANTARQUÍA', botText:'HERRAMIENTAS LIBRES',
+    font:'sans', fsize:44, track:3, upper:true,
+    ink:'#111111', paper:'#f7f1e1', accent:'#ffc800',
+    qrRatio:.58, modSize:.86, modStyle:'dot', finder:'circle',
+    pattern:'hex', patDensity:30, patOpacity:.12, patInside:true,
+    ringOn:true, ringW:5, ringStyle:'solid', outerTransparent:true
+  };
+  var state = Object.assign({}, DEFAULTS);
+  var last = null, timer = null;
+
+  /* ---------- matriz QR ---------- */
+  function build(text, minV){
+    for (var v = minV; v <= 40; v++){
+      try { var q = qrcode(v,'H'); q.addData(text,'Byte'); q.make(); return {qr:q, v:v}; } catch(e){}
+    }
+    return null;
+  }
+  function funcMap(v,N){
+    var f = new Uint8Array(N*N), i, j;
+    function set(r,c){ if(r>=0&&c>=0&&r<N&&c<N) f[r*N+c]=1; }
+    for(i=0;i<8;i++) for(j=0;j<8;j++){ set(i,j); set(i,N-1-j); set(N-1-i,j); }
+    for(i=0;i<N;i++){ set(6,i); set(i,6); }
+    for(i=0;i<9;i++){ set(8,i); set(i,8); set(8,N-1-i); set(N-1-i,8); }
+    if(v>=2){
+      var n = Math.floor(v/7)+2, step = v===32?26:Math.ceil((4*v+4)/(2*n-2))*2, pos=[6], k;
+      for(k=n-2;k>=0;k--) pos.push(N-7-k*step);
+      pos.forEach(function(r){ pos.forEach(function(c){
+        if((r===6&&c===6)||(r===6&&c===N-7)||(r===N-7&&c===6)) return;
+        for(var a=-2;a<=2;a++) for(var b=-2;b<=2;b++) set(r+a,c+b);
+      }); });
+    }
+    if(v>=7) for(i=0;i<6;i++) for(j=0;j<3;j++){ set(i,N-11+j); set(N-11+j,i); }
+    return f;
+  }
+  function makeModel(qr,v){
+    var N=qr.getModuleCount(), fn=funcMap(v,N), items=[], r, c;
+    for(r=0;r<N;r++) for(c=0;c<N;c++){
+      if(qr.isDark(r,c)) items.push({r:r,c:c,fn:!!fn[r*N+c]});
+    }
+    return {items:items,N:N};
+  }
+  function finderZone(r,c,N){
+    return (r<8&&c<8)||(r<8&&c>=N-8)||(r>=N-8&&c<8);
+  }
+
+  /* ---------- dibujo del QR ---------- */
+  function roundRect(ctx,x,y,w,h,r){
+    ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+  }
+  function drawFinder(ctx,cx,cy,cell,st){
+    var f=st.finder, ink=st.ink, paper=st.paper;
+    if(f==='square'){
+      ctx.fillStyle=ink; ctx.fillRect(cx-3.5*cell,cy-3.5*cell,7*cell,7*cell);
+      ctx.fillStyle=paper; ctx.fillRect(cx-2.5*cell,cy-2.5*cell,5*cell,5*cell);
+      ctx.fillStyle=ink; ctx.fillRect(cx-1.5*cell,cy-1.5*cell,3*cell,3*cell);
+    } else if(f==='round'){
+      ctx.fillStyle=ink; roundRect(ctx,cx-3.5*cell,cy-3.5*cell,7*cell,7*cell,2.2*cell); ctx.fill();
+      ctx.fillStyle=paper; roundRect(ctx,cx-2.5*cell,cy-2.5*cell,5*cell,5*cell,1.55*cell); ctx.fill();
+      ctx.fillStyle=ink; roundRect(ctx,cx-1.5*cell,cy-1.5*cell,3*cell,3*cell,.9*cell); ctx.fill();
+    } else {
+      ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(cx,cy,3.5*cell,0,6.2832); ctx.fill();
+      ctx.fillStyle=paper; ctx.beginPath(); ctx.arc(cx,cy,2.5*cell,0,6.2832); ctx.fill();
+      ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(cx,cy,1.5*cell,0,6.2832); ctx.fill();
+    }
+  }
+  function drawQR(ctx,size,model,st){
+    var qSide=size*st.qrRatio, N=model.N, Q=4, cell=qSide/(N+Q*2);
+    var gx=(size-qSide)/2+Q*cell, gy=gx, i, it, w, ox, oy, x, y;
+    ctx.fillStyle=st.ink;
+    for(i=0;i<model.items.length;i++){
+      it=model.items[i];
+      if(finderZone(it.r,it.c,N)) continue;
+      x=gx+it.c*cell; y=gy+it.r*cell;
+      w=cell*st.modSize; ox=x+(cell-w)/2; oy=y+(cell-w)/2;
+      if(it.fn || st.modStyle==='square'){ ctx.fillRect(ox,oy,w,w); }
+      else if(st.modStyle==='dot'){ ctx.beginPath(); ctx.arc(x+cell/2,y+cell/2,w/2,0,6.2832); ctx.fill(); }
+      else { roundRect(ctx,ox,oy,w,w,w*.3); ctx.fill(); }
+    }
+    drawFinder(ctx,gx+3.5*cell,gy+3.5*cell,cell,st);
+    drawFinder(ctx,gx+(N-3.5)*cell,gy+3.5*cell,cell,st);
+    drawFinder(ctx,gx+3.5*cell,gy+(N-3.5)*cell,cell,st);
+  }
+  /* ---------- trama decorativa ---------- */
+  function patternShape(ctx,x,y,s,kind){
+    if(kind==='dots'){ ctx.beginPath(); ctx.arc(x,y,s*.13,0,6.2832); ctx.fill(); }
+    else if(kind==='squares'){ ctx.fillRect(x-s*.1,y-s*.1,s*.2,s*.2); }
+    else {
+      var rr=s*.17;
+      ctx.beginPath();
+      for(var i=0;i<6;i++){
+        var a=Math.PI/3*i-Math.PI/6, px=x+rr*Math.cos(a), py=y+rr*Math.sin(a);
+        if(i) ctx.lineTo(px,py); else ctx.moveTo(px,py);
+      }
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  function drawPattern(ctx,size,R,model,st){
+    if(st.pattern==='none' || st.patOpacity<=0) return;
+    var cx=size/2, cy=size/2, qSide=size*st.qrRatio, qHalf=qSide/Math.SQRT2;
+    var spacing=size/(8+st.patDensity*.5), x, y, rr, i, n, a;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx,cy,R,0,6.2832); ctx.clip();
+    ctx.globalAlpha=st.patOpacity;
+    ctx.fillStyle=st.accent; ctx.strokeStyle=st.accent;
+    if(st.pattern==='rings'){
+      ctx.lineWidth=Math.max(1,size*.0013);
+      for(rr=spacing;rr<R;rr+=spacing){ ctx.beginPath(); ctx.arc(cx,cy,rr,0,6.2832); ctx.stroke(); }
+    } else if(st.pattern==='rays'){
+      ctx.lineWidth=Math.max(1,size*.0013);
+      n=Math.max(12,Math.round(360/(st.patDensity*.35+6)));
+      for(i=0;i<n;i++){
+        a=i*2*Math.PI/n;
+        ctx.beginPath();
+        ctx.moveTo(cx+qHalf*Math.cos(a),cy+qHalf*Math.sin(a));
+        ctx.lineTo(cx+R*Math.cos(a),cy+R*Math.sin(a));
+        ctx.stroke();
+      }
+    } else {
+      for(y=cy-R;y<=cy+R;y+=spacing){
+        for(x=cx-R;x<=cx+R;x+=spacing){
+          var dx=x-cx, dy=y-cy;
+          if(dx*dx+dy*dy>R*R || Math.sqrt(dx*dx+dy*dy)<qHalf*1.01) continue;
+          patternShape(ctx,x,y,spacing,st.pattern);
+        }
+      }
+      if(st.patInside && model){
+        var N=model.N, Q=4, cell=qSide/(N+Q*2), gx=(size-qSide)/2+Q*cell;
+        var dark=new Uint8Array(N*N);
+        model.items.forEach(function(it){ dark[it.r*N+it.c]=1; });
+        for(var r=0;r<N;r++) for(var c=0;c<N;c++){
+          if(dark[r*N+c]) continue;
+          patternShape(ctx,gx+(c+.5)*cell,gx+(r+.5)*cell,cell*.95,st.pattern);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  /* ---------- anillo y frases ---------- */
+  function drawRing(ctx,size,st){
+    if(!st.ringOn) return;
+    var cx=size/2, cy=size/2, r=size*.463, w=Math.max(1,st.ringW*(size/REF));
+    ctx.save(); ctx.strokeStyle=st.accent; ctx.lineWidth=w;
+    if(st.ringStyle==='dashed'){
+      ctx.setLineDash([w*2.2,w*2.8]);
+      ctx.beginPath(); ctx.arc(cx,cy,r,0,6.2832); ctx.stroke();
+    } else if(st.ringStyle==='double'){
+      ctx.lineWidth=Math.max(1,w*.55);
+      ctx.beginPath(); ctx.arc(cx,cy,r-w*1.1,0,6.2832); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx,cy,r+w*1.1,0,6.2832); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(cx,cy,r,0,6.2832); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawArcText(ctx,size,txt,where,st){
+    if(!txt) return;
+    var cx=size/2, cy=size/2, radius=size*.437, k=size/REF;
+    var fam=FONTS[st.font]||FONTS.sans;
+    var text=st.upper?txt.toLocaleUpperCase('es'):txt;
+    var chars=Array.from(text), fontPx=st.fsize*k, tracking=st.track*k;
+    ctx.font='700 '+fontPx+'px '+fam;
+    var widths=chars.map(function(ch){ return ctx.measureText(ch).width; });
+    var total=widths.reduce(function(a,b){ return a+b; },0)+tracking*Math.max(0,chars.length-1);
+    var maxArc=radius*1.18;
+    if(total>maxArc){
+      var f=maxArc/total; fontPx*=f; tracking*=f;
+      ctx.font='700 '+fontPx+'px '+fam;
+      widths=chars.map(function(ch){ return ctx.measureText(ch).width; });
+      total=widths.reduce(function(a,b){ return a+b; },0)+tracking*Math.max(0,chars.length-1);
+    }
+    var totalAngle=total/radius;
+    var a=where==='top' ? -Math.PI/2-totalAngle/2 : Math.PI/2+totalAngle/2;
+    ctx.save(); ctx.fillStyle=st.ink; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(var i=0;i<chars.length;i++){
+      var adv=widths[i];
+      var midA=where==='top' ? a+(adv/2)/radius : a-(adv/2)/radius;
+      var x=cx+radius*Math.cos(midA), y=cy+radius*Math.sin(midA);
+      var rot=where==='top' ? midA+Math.PI/2 : midA-Math.PI/2;
+      ctx.save(); ctx.translate(x,y); ctx.rotate(rot); ctx.fillText(chars[i],0,0); ctx.restore();
+      a+=(where==='top'?1:-1)*(adv+tracking)/radius;
+    }
+    ctx.restore();
+  }
+
+  /* ---------- composición ---------- */
+  function draw(ctx,size,model,st){
+    var cx=size/2, cy=size/2, R=size*.49;
+    ctx.clearRect(0,0,size,size);
+    if(!st.outerTransparent){ ctx.fillStyle=st.paper; ctx.fillRect(0,0,size,size); }
+    ctx.beginPath(); ctx.arc(cx,cy,R,0,6.2832); ctx.fillStyle=st.paper; ctx.fill();
+    if(model){
+      drawPattern(ctx,size,R,model,st);
+      drawQR(ctx,size,model,st);
+    }
+    drawRing(ctx,size,st);
+    drawArcText(ctx,size,st.topText,'top',st);
+    drawArcText(ctx,size,st.botText,'bottom',st);
+  }
+
+  /* ---------- contraste y lectura ---------- */
+  function hexRgb(h){
+    var s=h.replace('#','');
+    if(s.length===3) s=s.split('').map(function(c){return c+c;}).join('');
+    var n=parseInt(s,16);
+    return {r:(n>>16)&255,g:(n>>8)&255,b:n&255};
+  }
+  function relLum(h){
+    var c=hexRgb(h), a=[c.r,c.g,c.b].map(function(v){ v/=255; return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4); });
+    return .2126*a[0]+.7152*a[1]+.0722*a[2];
+  }
+  function contrast(a,b){
+    var l1=relLum(a), l2=relLum(b);
+    return (Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05);
+  }
+  function tryRead(size,text,model,st){
+    var t=document.createElement('canvas'); t.width=t.height=size;
+    var c=t.getContext('2d',{willReadFrequently:true});
+    draw(c,size,model,st);
+    c.save(); c.globalCompositeOperation='destination-over';
+    c.fillStyle=st.paper; c.fillRect(0,0,size,size); c.restore();
+    var d=c.getImageData(0,0,size,size);
+    var res=jsQR(d.data,size,size,{inversionAttempts:'dontInvert'});
+    return !!res && res.data===text;
+  }
+  function setStatus(kind,badge,msg,meta){
+    var b=$('badge'); b.className='badge '+(kind||''); b.textContent=badge;
+    $('msg').textContent=msg; $('meta').textContent=meta||'';
+  }
+
+  /* ---------- render ---------- */
+  var cv=$('cv'), ctx=cv.getContext('2d');
+  function render(){
+    var text=$('url').value.trim();
+    $('dlpng').disabled=$('dlsvg').disabled=true;
+    if(!text){
+      draw(ctx,cv.width,null,state);
+      setStatus('warn','Vacío','Escribe un link o texto para generar el sello.','');
+      return;
+    }
+    var built=build(text,6);
+    if(!built){
+      draw(ctx,cv.width,null,state);
+      setStatus('warn','Muy largo','Ese texto no cabe en un QR. Acórtalo (por ejemplo con un acortador).','');
+      return;
+    }
+    var model=makeModel(built.qr,built.v);
+    last={model:model,st:Object.assign({},state),text:text,v:built.v};
+    draw(ctx,cv.width,model,state);
+    var okBig=tryRead(1024,text,model,state), okSmall=tryRead(512,text,model,state);
+    $('dlpng').disabled=$('dlsvg').disabled=false;
+    var c=contrast(state.ink,state.paper);
+    var meta='Versión '+built.v+' · '+model.N+'×'+model.N+' módulos · '+Math.round(state.qrRatio*100)+'% del sello · contraste '+c.toFixed(1)+':1';
+    if(c<4.5) meta+=' · contraste bajo';
+    if(okBig&&okSmall) setStatus('ok','Se lee','El lector de prueba lo decodificó en 1024 y 512 px.',meta);
+    else if(okBig) setStatus('warn','Justo','Se lee en grande pero no en 512 px. Baja la trama o usa «modo seguro».',meta);
+    else setStatus('warn','No se lee','No se pudo decodificar. Usa «modo seguro», agranda el QR o sube el contraste.',meta);
+  }
+  function schedule(){ clearTimeout(timer); timer=setTimeout(render,130); }
+  /* ---------- exportación SVG ---------- */
+  function fmt(n){ return Math.round(n*1000)/1000; }
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function fitSVGText(txt,st,S){
+    if(!txt) return null;
+    var fam=FONTS[st.font]||FONTS.sans;
+    var text=st.upper?txt.toLocaleUpperCase('es'):txt;
+    var chars=Array.from(text), radius=S*.437;
+    var fontPx=st.fsize*(S/REF), tracking=st.track*(S/REF);
+    var m=document.createElement('canvas').getContext('2d');
+    m.font='700 '+fontPx+'px '+fam;
+    var widths=chars.map(function(ch){ return m.measureText(ch).width; });
+    var total=widths.reduce(function(a,b){ return a+b; },0)+tracking*Math.max(0,chars.length-1);
+    var maxArc=radius*1.18;
+    if(total>maxArc){
+      var f=maxArc/total; fontPx*=f; tracking*=f;
+      m.font='700 '+fontPx+'px '+fam;
+    }
+    return {text:text,fontPx:fontPx,tracking:tracking,fam:fam};
+  }
+  function buildSVG(model,st,px){
+    var S=1000, cx=500, cy=500, R=S*.49, k=S/REF;
+    var qSide=S*st.qrRatio, N=model.N, Q=4, cell=qSide/(N+Q*2);
+    var gx=(S-qSide)/2+Q*cell, gy=gx, out=[];
+    out.push('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="'+px+'" height="'+px+'">');
+    out.push('<defs><clipPath id="disc"><circle cx="500" cy="500" r="'+fmt(R)+'"/></clipPath>'+
+      '<path id="arcTop" d="M'+fmt(cx-S*.437)+' '+cy+' A'+fmt(S*.437)+' '+fmt(S*.437)+' 0 0 1 '+fmt(cx+S*.437)+' '+cy+'"/>'+
+      '<path id="arcBot" d="M'+fmt(cx-S*.437)+' '+cy+' A'+fmt(S*.437)+' '+fmt(S*.437)+' 0 0 0 '+fmt(cx+S*.437)+' '+cy+'"/></defs>');
+    if(!st.outerTransparent) out.push('<rect width="1000" height="1000" fill="'+st.paper+'"/>');
+    out.push('<circle cx="500" cy="500" r="'+fmt(R)+'" fill="'+st.paper+'"/>');
+    /* trama */
+    if(st.pattern!=='none' && st.patOpacity>0){
+      out.push('<g clip-path="url(#disc)" fill="'+st.accent+'" fill-opacity="'+st.patOpacity+'" stroke="'+st.accent+'" stroke-opacity="'+st.patOpacity+'">');
+      var spacing=S/(8+st.patDensity*.5), qHalf=qSide/Math.SQRT2, x, y, rr, i, n, a;
+      if(st.pattern==='rings'){
+        out.push('<g fill="none" stroke-width="'+fmt(Math.max(.6,S*.0013))+'">');
+        for(rr=spacing;rr<R;rr+=spacing) out.push('<circle cx="500" cy="500" r="'+fmt(rr)+'"/>');
+        out.push('</g>');
+      } else if(st.pattern==='rays'){
+        out.push('<g fill="none" stroke-width="'+fmt(Math.max(.6,S*.0013))+'">');
+        n=Math.max(12,Math.round(360/(st.patDensity*.35+6)));
+        for(i=0;i<n;i++){
+          a=i*2*Math.PI/n;
+          out.push('<line x1="'+fmt(500+qHalf*Math.cos(a))+'" y1="'+fmt(500+qHalf*Math.sin(a))+'" x2="'+fmt(500+R*Math.cos(a))+'" y2="'+fmt(500+R*Math.sin(a))+'"/>');
+        }
+        out.push('</g>');
+      } else {
+        out.push('<g stroke="none">');
+        for(y=500-R;y<=500+R;y+=spacing){
+          for(x=500-R;x<=500+R;x+=spacing){
+            var dx=x-500, dy=y-500;
+            if(dx*dx+dy*dy>R*R || Math.sqrt(dx*dx+dy*dy)<qHalf*1.01) continue;
+            out.push(patternShapeSVG(x,y,spacing,st.pattern));
+          }
+        }
+        if(st.patInside){
+          var dark=new Uint8Array(N*N);
+          model.items.forEach(function(it){ dark[it.r*N+it.c]=1; });
+          for(var r=0;r<N;r++) for(var c=0;c<N;c++){
+            if(dark[r*N+c]) continue;
+            out.push(patternShapeSVG(gx+(c+.5)*cell,gx+(r+.5)*cell,cell*.95,st.pattern));
+          }
+        }
+        out.push('</g>');
+      }
+      out.push('</g>');
+    }
+    /* módulos */
+    out.push('<g fill="'+st.ink+'">');
+    model.items.forEach(function(it){
+      if(finderZone(it.r,it.c,N)) return;
+      var x=gx+it.c*cell, y=gy+it.r*cell, w=cell*st.modSize, ox=x+(cell-w)/2, oy=y+(cell-w)/2;
+      if(it.fn || st.modStyle==='square') out.push('<rect x="'+fmt(ox)+'" y="'+fmt(oy)+'" width="'+fmt(w)+'" height="'+fmt(w)+'"/>');
+      else if(st.modStyle==='dot') out.push('<circle cx="'+fmt(x+cell/2)+'" cy="'+fmt(y+cell/2)+'" r="'+fmt(w/2)+'"/>');
+      else out.push('<rect x="'+fmt(ox)+'" y="'+fmt(oy)+'" width="'+fmt(w)+'" height="'+fmt(w)+'" rx="'+fmt(w*.3)+'"/>');
+    });
+    out.push(finderSVG(gx+3.5*cell,gy+3.5*cell,cell,st));
+    out.push(finderSVG(gx+(N-3.5)*cell,gy+3.5*cell,cell,st));
+    out.push(finderSVG(gx+3.5*cell,gy+(N-3.5)*cell,cell,st));
+    out.push('</g>');
+    /* anillo */
+    if(st.ringOn){
+      var rw=Math.max(1,st.ringW*k), r=500*.926;
+      if(st.ringStyle==='dashed'){
+        out.push('<circle cx="500" cy="500" r="'+fmt(r)+'" fill="none" stroke="'+st.accent+'" stroke-width="'+fmt(rw)+'" stroke-dasharray="'+fmt(rw*2.2)+' '+fmt(rw*2.8)+'"/>');
+      } else if(st.ringStyle==='double'){
+        out.push('<circle cx="500" cy="500" r="'+fmt(r-rw*1.1)+'" fill="none" stroke="'+st.accent+'" stroke-width="'+fmt(Math.max(.8,rw*.55))+'"/>');
+        out.push('<circle cx="500" cy="500" r="'+fmt(r+rw*1.1)+'" fill="none" stroke="'+st.accent+'" stroke-width="'+fmt(Math.max(.8,rw*.55))+'"/>');
+      } else {
+        out.push('<circle cx="500" cy="500" r="'+fmt(r)+'" fill="none" stroke="'+st.accent+'" stroke-width="'+fmt(rw)+'"/>');
+      }
+    }
+    /* frases */
+    [['topText','arcTop'],['botText','arcBot']].forEach(function(pair){
+      var fit=fitSVGText(st[pair[0]],st,S);
+      if(!fit) return;
+      out.push('<text fill="'+st.ink+'" font-family="'+esc(fit.fam)+'" font-weight="700" font-size="'+fmt(fit.fontPx)+'" letter-spacing="'+fmt(fit.tracking)+'" text-anchor="middle"><textPath href="#'+pair[1]+'" startOffset="50%">'+esc(fit.text)+'</textPath></text>');
+    });
+    out.push('</svg>');
+    return out.join('');
+  }
+  function patternShapeSVG(x,y,s,kind){
+    if(kind==='dots') return '<circle cx="'+fmt(x)+'" cy="'+fmt(y)+'" r="'+fmt(s*.13)+'"/>';
+    if(kind==='squares') return '<rect x="'+fmt(x-s*.1)+'" y="'+fmt(y-s*.1)+'" width="'+fmt(s*.2)+'" height="'+fmt(s*.2)+'"/>';
+    var rr=s*.17, pts=[];
+    for(var i=0;i<6;i++){
+      var a=Math.PI/3*i-Math.PI/6;
+      pts.push(fmt(x+rr*Math.cos(a))+','+fmt(y+rr*Math.sin(a)));
+    }
+    return '<polygon points="'+pts.join(' ')+'"/>';
+  }
+  function finderSVG(cx,cy,cell,st){
+    var ink=st.ink, paper=st.paper, f=st.finder, s='';
+    if(f==='square'){
+      s+='<rect x="'+fmt(cx-3.5*cell)+'" y="'+fmt(cy-3.5*cell)+'" width="'+fmt(7*cell)+'" height="'+fmt(7*cell)+'" fill="'+ink+'"/>';
+      s+='<rect x="'+fmt(cx-2.5*cell)+'" y="'+fmt(cy-2.5*cell)+'" width="'+fmt(5*cell)+'" height="'+fmt(5*cell)+'" fill="'+paper+'"/>';
+      s+='<rect x="'+fmt(cx-1.5*cell)+'" y="'+fmt(cy-1.5*cell)+'" width="'+fmt(3*cell)+'" height="'+fmt(3*cell)+'" fill="'+ink+'"/>';
+    } else if(f==='round'){
+      s+='<rect x="'+fmt(cx-3.5*cell)+'" y="'+fmt(cy-3.5*cell)+'" width="'+fmt(7*cell)+'" height="'+fmt(7*cell)+'" rx="'+fmt(2.2*cell)+'" fill="'+ink+'"/>';
+      s+='<rect x="'+fmt(cx-2.5*cell)+'" y="'+fmt(cy-2.5*cell)+'" width="'+fmt(5*cell)+'" height="'+fmt(5*cell)+'" rx="'+fmt(1.55*cell)+'" fill="'+paper+'"/>';
+      s+='<rect x="'+fmt(cx-1.5*cell)+'" y="'+fmt(cy-1.5*cell)+'" width="'+fmt(3*cell)+'" height="'+fmt(3*cell)+'" rx="'+fmt(.9*cell)+'" fill="'+ink+'"/>';
+    } else {
+      s+='<circle cx="'+fmt(cx)+'" cy="'+fmt(cy)+'" r="'+fmt(3.5*cell)+'" fill="'+ink+'"/>';
+      s+='<circle cx="'+fmt(cx)+'" cy="'+fmt(cy)+'" r="'+fmt(2.5*cell)+'" fill="'+paper+'"/>';
+      s+='<circle cx="'+fmt(cx)+'" cy="'+fmt(cy)+'" r="'+fmt(1.5*cell)+'" fill="'+ink+'"/>';
+    }
+    return s;
+  }
+  /* ---------- controles ---------- */
+  function updateVals(){
+    $('v-qrRatio').textContent=Math.round(state.qrRatio*100)+'%';
+    $('v-modSize').textContent=Math.round(state.modSize*100)+'%';
+    $('v-patDensity').textContent=state.patDensity;
+    $('v-patOpacity').textContent=Math.round(state.patOpacity*100)+'%';
+    $('v-ringW').textContent=state.ringW;
+    $('v-fsize').textContent=state.fsize;
+    $('v-track').textContent=state.track;
+  }
+  function syncFromUI(){
+    state.text=$('url').value;
+    state.topText=$('topText').value;
+    state.botText=$('botText').value;
+    state.font=$('font').value;
+    state.fsize=+$('fsize').value;
+    state.track=+$('track').value;
+    state.upper=$('upper').checked;
+    state.ink=$('ink').value;
+    state.paper=$('paper').value;
+    state.accent=$('accent').value;
+    state.qrRatio=+$('qrRatio').value/100;
+    state.modSize=+$('modSize').value/100;
+    state.patDensity=+$('patDensity').value;
+    state.patOpacity=+$('patOpacity').value/100;
+    state.patInside=$('patInside').checked;
+    state.ringOn=$('ringOn').checked;
+    state.ringW=+$('ringW').value;
+    state.outerTransparent=$('outerTransparent').checked;
+    updateVals();
+  }
+  function setSeg(id,val){
+    Array.prototype.forEach.call($(id).children,function(b){ b.setAttribute('aria-pressed',b.dataset.v===val?'true':'false'); });
+  }
+  function syncToUI(){
+    $('url').value=state.text;
+    $('topText').value=state.topText;
+    $('botText').value=state.botText;
+    $('font').value=state.font;
+    $('fsize').value=state.fsize;
+    $('track').value=state.track;
+    $('upper').checked=state.upper;
+    $('ink').value=state.ink;
+    $('paper').value=state.paper;
+    $('accent').value=state.accent;
+    $('qrRatio').value=Math.round(state.qrRatio*100);
+    $('modSize').value=Math.round(state.modSize*100);
+    $('patDensity').value=state.patDensity;
+    $('patOpacity').value=Math.round(state.patOpacity*100);
+    $('patInside').checked=state.patInside;
+    $('ringOn').checked=state.ringOn;
+    $('ringW').value=state.ringW;
+    $('outerTransparent').checked=state.outerTransparent;
+    setSeg('seg-mod',state.modStyle);
+    setSeg('seg-find',state.finder);
+    setSeg('seg-pat',state.pattern);
+    setSeg('seg-ring',state.ringStyle);
+    updateVals();
+  }
+  function savePrefs(){
+    try{ localStorage.setItem(PREFS,JSON.stringify(state)); }catch(e){}
+  }
+  function loadPrefs(){
+    try{
+      var raw=localStorage.getItem(PREFS);
+      if(raw){
+        var o=JSON.parse(raw);
+        if(o && typeof o==='object') state=Object.assign({},DEFAULTS,o);
+      }
+    }catch(e){}
+  }
+  function bindControls(){
+    var els=document.querySelectorAll('#url,#topText,#botText,#font,#fsize,#track,#upper,#ink,#paper,#accent,#qrRatio,#modSize,#patDensity,#patOpacity,#patInside,#ringOn,#ringW,#outerTransparent');
+    Array.prototype.forEach.call(els,function(el){
+      el.addEventListener('input',function(){ syncFromUI(); savePrefs(); schedule(); });
+      el.addEventListener('change',function(){ syncFromUI(); savePrefs(); schedule(); });
+    });
+    function seg(id,key){
+      $(id).addEventListener('click',function(e){
+        var b=e.target.closest('button'); if(!b) return;
+        state[key]=b.dataset.v; setSeg(id,b.dataset.v);
+        savePrefs(); schedule();
+      });
+    }
+    seg('seg-mod','modStyle');
+    seg('seg-find','finder');
+    seg('seg-pat','pattern');
+    seg('seg-ring','ringStyle');
+    $('safe').addEventListener('click',function(){
+      state.patInside=false;
+      state.patOpacity=Math.min(state.patOpacity,.06);
+      state.patDensity=Math.min(state.patDensity,24);
+      state.modStyle='round';
+      state.modSize=Math.max(.9,state.modSize);
+      state.finder='square';
+      state.qrRatio=Math.max(.6,state.qrRatio);
+      syncToUI(); savePrefs(); render();
+    });
+    $('reset').addEventListener('click',function(){
+      try{ localStorage.removeItem(PREFS); }catch(e){}
+      state=Object.assign({},DEFAULTS);
+      syncToUI(); savePrefs(); render();
+    });
+    $('dlpng').addEventListener('click',downloadPNG);
+    $('dlsvg').addEventListener('click',downloadSVG);
+  }
+
+  /* ---------- descargas ---------- */
+  function fileName(ext){
+    var s=(state.text||'qr').replace(/^https?:\/\//,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').slice(0,42)||'qr';
+    return 'qr-sello-'+s+'.'+ext;
+  }
+  function save(name,blobOrStr,mime){
+    var blob=blobOrStr instanceof Blob ? blobOrStr : new Blob([blobOrStr],{type:mime});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a'); a.href=url; a.download=name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); },2000);
+  }
+  function downloadPNG(){
+    if(!last) return;
+    var px=+$('dlSize').value;
+    var c=document.createElement('canvas'); c.width=c.height=px;
+    var cctx=c.getContext('2d');
+    draw(cctx,px,last.model,last.st);
+    c.toBlob(function(b){ if(b) save(fileName('png'),b,'image/png'); },'image/png');
+  }
+  function downloadSVG(){
+    if(!last) return;
+    var px=+$('dlSize').value;
+    save(fileName('svg'),buildSVG(last.model,last.st,px),'image/svg+xml');
+  }
+
+  /* ---------- arranque ---------- */
+  loadPrefs();
+  syncToUI();
+  bindControls();
+  window.__qrSello={getState:function(){ return state; },render:render,getLast:function(){ return last; }};
+  render();
+})();
+</script>
+</body>
+</html>
