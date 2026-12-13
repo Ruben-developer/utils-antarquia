@@ -6,6 +6,8 @@
 <title>QR Imagen — Utils Antarquía</title>
 <meta name="description" content="Genera un QR coloreado con una imagen. Sube una foto, ajusta el ancho de módulos y descarga PNG o SVG.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,4 92,27 92,73 50,96 8,73 8,27' fill='%23ffc800'/%3E%3Cpolygon points='50,14 84,33 84,67 50,86 16,67 16,33' fill='%230a0a0a'/%3E%3C/svg%3E">
+<link rel="canonical" href="https://utils.antarquia.cl/utils/qr.html#imagen">
+<script>if(/(?:^|[?&])embed=1(?:&|$)/.test(location.search))document.documentElement.classList.add('embed');</script>
 <style>
 :root{
   --bg:#0a0a0a; --panel:#121212; --fg:#f4f1e6; --mut:#8b8672;
@@ -75,11 +77,19 @@ input[type=file]{max-width:100%;font:inherit;font-size:11px;color:var(--mut)}
 .colorpick{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 input[type=color]{width:44px;height:38px;padding:0;border:1px solid #2a2411;background:#0b0b0b;cursor:pointer}
 .note{margin-top:28px;padding-top:14px;border-top:1px solid var(--line);color:var(--mut);font-size:11.5px;line-height:1.7;max-width:72ch}
+
+/* modo embebido: se usa desde qr.html */
+.family{display:inline-block;margin:0 0 14px;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);text-decoration:none;border-bottom:1px solid var(--line-2);padding-bottom:2px}
+.family:hover,.family:focus-visible{color:#ffd83d}
+html.embed body{margin:0;padding:14px 0 26px}
+html.embed .wrap{max-width:none}
+html.embed .top,html.embed .family{display:none}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top"><a href="../index.html">← panal</a><span class="lbl" style="margin:0;color:var(--dim)"><b style="color:var(--accent)">utils</b> / antarquía</span></div>
+<a class="family" href="qr.html#imagen">← todas las formas de QR</a>
   <header>
     <div class="hexico" aria-hidden="true"><span>▣</span></div>
     <div>
@@ -467,6 +477,24 @@ input[type=color]{width:44px;height:38px;padding:0;border:1px solid #2a2411;back
   $('dlsvg').addEventListener('click',function(){ if(!last) return; save(fileName('svg'), toSVGWithImage(last.model), 'image/svg+xml'); });
 
   render();
+})();
+</script>
+<script>
+(function(){
+  if(!document.documentElement.classList.contains('embed')) return;
+  var lastH=0, raf=0;
+  function send(){
+    var h=Math.ceil(document.body.scrollHeight);
+    if(Math.abs(h-lastH)>1){ lastH=h; parent.postMessage({type:'qr-embed-height', height:h}, '*'); }
+  }
+  function schedule(){ if(raf) cancelAnimationFrame(raf); raf=requestAnimationFrame(send); }
+  if(window.ResizeObserver) new ResizeObserver(schedule).observe(document.body);
+  window.addEventListener('message', function(e){
+    if(e.data && e.data.type==='qr-embed-measure') schedule();
+  });
+  window.addEventListener('load', schedule);
+  window.addEventListener('resize', schedule);
+  [80, 500, 1200].forEach(function(t){ setTimeout(schedule, t); });
 })();
 </script>
 </body>

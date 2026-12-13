@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QR — Utils Antarquía</title>
+<meta name="description" content="Tres formas de hacer un QR: la silueta Ⓐ de Antarquía, un QR coloreado con una imagen o un sello circular con frases en arco. Verificación y descarga PNG/SVG en el navegador.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,4 92,27 92,73 50,96 8,73 8,27' fill='%23ffc800'/%3E%3Cpolygon points='50,14 84,33 84,67 50,86 16,67 16,33' fill='%230a0a0a'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0a0a0a; --panel:#121212; --fg:#f4f1e6; --mut:#8b8672;
+  --line:#2b2300; --line-2:#3d3522; --accent:#ffc800; --dim:#4a4530;
+  --display:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --hex:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='62'%3E%3Cpath d='M0 31L18 5H54L72 31L54 57H18Z' fill='none' stroke='%23ffc800' stroke-width='1'/%3E%3C/svg%3E");
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:radial-gradient(ellipse at 50% 0%, #1a1500 0%, var(--bg) 58%), var(--bg);
+  color:var(--fg);font-family:var(--mono);font-size:14px;line-height:1.55;
+  padding:24px max(16px,env(safe-area-inset-left,0px)) 56px max(16px,env(safe-area-inset-right,0px));
+}
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background-image:var(--hex),var(--hex);background-size:72px 62px;background-position:0 0,36px 31px;opacity:.14}
+.wrap{max-width:1180px;margin:0 auto;position:relative;z-index:1}
+.top{margin:0 0 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.top a,.brand{font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+.top a{color:var(--fg);text-decoration:none;background:var(--panel);border:1px solid var(--line-2);padding:8px 14px}
+.top a:hover,.top a:focus-visible{background:var(--accent);border-color:var(--accent);color:#000}
+.brand{color:var(--dim);white-space:nowrap}
+.brand b{color:var(--accent)}
+header{display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:22px}
+.hexico{position:relative;flex:0 0 auto;width:58px;height:66px;background:var(--accent);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:grid;place-items:center}
+.hexico::before{content:"";position:absolute;inset:2px;background:var(--panel);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.hexico span{position:relative;font-size:27px;line-height:1}
+h1{font-family:var(--display);font-weight:900;font-size:clamp(30px,5.4vw,44px);line-height:1;letter-spacing:-.03em;text-transform:uppercase;margin:0}
+header p{margin:8px 0 0;color:var(--mut);font-size:12px;line-height:1.5;max-width:72ch}
+
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line-2);margin:0 0 18px}
+.tabs button{
+  display:flex;align-items:center;gap:10px;text-align:left;min-width:0;
+  font:inherit;padding:12px 14px;border:0;border-right:1px solid var(--line-2);
+  background:transparent;color:var(--mut);cursor:pointer;
+}
+.tabs button:last-child{border-right:0}
+.tabs button:hover{color:var(--fg);background:#151208}
+.tabs button[aria-selected="true"]{background:var(--accent);color:#000}
+.tabs .ico{font-family:var(--display);font-weight:900;font-size:22px;line-height:1;flex:none;width:1.35em;text-align:center}
+.tabs .txt{display:block;min-width:0}
+.tabs .txt b{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+.tabs .txt small{display:block;font-size:10px;line-height:1.35;color:inherit;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+
+.panel{min-height:420px}
+.panel[hidden]{display:none}
+.panel iframe{display:block;width:100%;height:1500px;border:0;background:transparent;overflow:hidden}
+
+.note{margin:8px 0 0;padding-top:14px;border-top:1px solid var(--line);color:var(--mut);font-size:11.5px;line-height:1.7;max-width:78ch}
+.note b{color:var(--fg)}
+
+@media (max-width:760px){
+  .tabs{grid-template-columns:1fr}
+  .tabs button{border-right:0;border-bottom:1px solid var(--line-2)}
+  .tabs button:last-child{border-bottom:0}
+  .tabs .txt small{white-space:normal}
+  .hexico{width:48px;height:55px}
+  .hexico span{font-size:22px}
+}
+@media (prefers-reduced-motion:no-preference){
+  .tabs button{transition:background .12s,color .12s}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="../index.html">← panal</a><span class="brand"><b>utils</b> / antarquía</span></div>
+
+  <header>
+    <div class="hexico" aria-hidden="true"><span>◉</span></div>
+    <div>
+      <h1>QR</h1>
+      <p>Tres acabados para el mismo código: la silueta Ⓐ de Antarquía, un QR coloreado con una imagen o un sello circular con trama y frases en arco.</p>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Forma del QR">
+    <button type="button" role="tab" id="tab-acrata" aria-controls="panel-acrata" aria-selected="true" tabindex="0" data-key="acrata">
+      <span class="ico" aria-hidden="true">Ⓐ</span>
+      <span class="txt"><b>Acrata</b><small>la Ⓐ dibujada con módulos</small></span>
+    </button>
+    <button type="button" role="tab" id="tab-imagen" aria-controls="panel-imagen" aria-selected="false" tabindex="-1" data-key="imagen">
+      <span class="ico" aria-hidden="true">▣</span>
+      <span class="txt"><b>Imagen</b><small>coloreado con una foto</small></span>
+    </button>
+    <button type="button" role="tab" id="tab-sello" aria-controls="panel-sello" aria-selected="false" tabindex="-1" data-key="sello">
+      <span class="ico" aria-hidden="true">◎</span>
+      <span class="txt"><b>Sello</b><small>circular, con trama y frases</small></span>
+    </button>
+  </div>
+
+  <section class="panel" id="panel-acrata" role="tabpanel" aria-labelledby="tab-acrata">
+    <iframe id="frame-acrata" title="QR Acrata" data-src="qr-acrata.html?embed=1"></iframe>
+  </section>
+  <section class="panel" id="panel-imagen" role="tabpanel" aria-labelledby="tab-imagen" hidden>
+    <iframe id="frame-imagen" title="QR Imagen" data-src="qr-imagen.html?embed=1"></iframe>
+  </section>
+  <section class="panel" id="panel-sello" role="tabpanel" aria-labelledby="tab-sello" hidden>
+    <iframe id="frame-sello" title="QR Sello" data-src="qr-sello.html?embed=1"></iframe>
+  </section>
+
+  <p class="note"><b>Tres herramientas, un mismo QR real.</b> Las tres usan corrección de errores <b>H (30 %)</b>, conservan la zona de silencio y comprueban el resultado con un lector en tu navegador. Elige una pestaña, ajusta y descarga en PNG o SVG. Nada se sube a ningún servidor.</p>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var keys = ['acrata','imagen','sello'];
+  var tabs = {}, panels = {}, frames = {};
+
+  keys.forEach(function(key){
+    tabs[key] = document.getElementById('tab-' + key);
+    panels[key] = document.getElementById('panel-' + key);
+    frames[key] = document.getElementById('frame-' + key);
+  });
+
+  function keyFromHash(){
+    var key = (location.hash || '').replace(/^#/, '').toLowerCase();
+    return keys.indexOf(key) >= 0 ? key : 'acrata';
+  }
+
+  function activate(key, updateHash){
+    if(keys.indexOf(key) < 0) key = 'acrata';
+    keys.forEach(function(k){
+      var on = k === key;
+      tabs[k].setAttribute('aria-selected', on ? 'true' : 'false');
+      tabs[k].tabIndex = on ? 0 : -1;
+      panels[k].hidden = !on;
+      if(on && !frames[k].src) frames[k].src = frames[k].dataset.src;
+    });
+    if(updateHash && location.hash !== '#' + key){
+      location.hash = key;
+    }
+    if(document.activeElement && document.activeElement.getAttribute('role') === 'tab'){
+      tabs[key].focus({preventScroll:true});
+    }
+    var frame = frames[key];
+    function measure(){
+      try { frame.contentWindow.postMessage({type:'qr-embed-measure'}, '*'); } catch(e){}
+    }
+    measure();
+    setTimeout(measure, 120);
+    setTimeout(measure, 700);
+  }
+
+  Object.keys(tabs).forEach(function(key){
+    tabs[key].addEventListener('click', function(){ activate(key, true); });
+    tabs[key].addEventListener('keydown', function(e){
+      var idx = keys.indexOf(key), next = null;
+      if(e.key === 'ArrowRight' || e.key === 'ArrowDown') next = keys[(idx + 1) % keys.length];
+      else if(e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = keys[(idx - 1 + keys.length) % keys.length];
+      else if(e.key === 'Home') next = keys[0];
+      else if(e.key === 'End') next = keys[keys.length - 1];
+      if(next){ e.preventDefault(); activate(next, true); }
+    });
+  });
+
+  window.addEventListener('hashchange', function(){ activate(keyFromHash(), false); });
+
+  window.addEventListener('message', function(e){
+    if(!e.data || e.data.type !== 'qr-embed-height' || typeof e.data.height !== 'number') return;
+    var frame = null;
+    keys.forEach(function(k){ if(frames[k].contentWindow === e.source) frame = frames[k]; });
+    if(!frame) return;
+    var panel = frame.closest('.panel');
+    if(panel && panel.hidden) return;
+    var h = Math.max(420, Math.min(20000, Math.ceil(e.data.height) + 2));
+    frame.style.height = h + 'px';
+  });
+
+  activate(keyFromHash(), false);
+})();
+</script>
+</body>
+</html>

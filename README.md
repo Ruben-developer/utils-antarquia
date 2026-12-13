@@ -18,9 +18,7 @@ Un panal de hexágonos. Cada celda es una herramienta.
 | Armonías | Armonías por teoría del color (complementario, análogo, triádico, tetrádico, monocromático, etc.) con roles y delta H/S/L respecto al color base |
 | UUID | Genera v4 (aleatorio) y v7 (ordenable por tiempo) |
 | Paleta | Constructor de paletas con estética de galería contemporánea: añade, aleatorio, extrae colores de un texto, guarda en `localStorage` y exporta CSS/JSON |
-| QR Acrata | QR nivel H con la silueta Ⓐ (círculo, A sola o negativa) dibujada por el tamaño de los módulos; grosor, puntos y detalle ajustables, verificación con jsQR y descarga PNG/SVG |
-| QR Imagen | QR nivel H coloreado muestreando una imagen subida/pegada; forma y ancho de módulo ajustables, duotono/sólido, verificación y descarga PNG/SVG |
-| QR Sello | QR circular tipo medallón: mantiene la rejilla y los tres localizadores legibles, con disco, anillo, trama enmascarada, módulos redondos y dos frases en arco; verificación con jsQR y descarga PNG/SVG |
+| QR | Tres modos en una sola herramienta: **Acrata** (silueta Ⓐ dibujada con el tamaño de los módulos), **Imagen** (QR coloreado muestreando una foto) y **Sello** (medallón circular con trama, anillo y frases en arco). Los tres conservan la rejilla, usan corrección H, se verifican con jsQR y descargan PNG/SVG |
 | Grabado | Sube, arrastra o pega una imagen y queda como una ilustración de periódico de 1890: papel envejecido, tinta de imprenta, cinco paletas, «Otro papel», trama de líneas, cruzada o puntos, contorno y trazo irregular; compara con el original, copia la imagen, descarga el PNG o guárdala con clic derecho |
 | Mapa mental | Lienzo de ideas: nodos conceptuales, textos largos, preguntas y tareas, enlazados con etiquetas y flechas; varios mapas guardados, búsqueda, deshacer y exportación a JSON o Markdown |
 | Futbolito | Pizarra de alineación de 6 o 7 por lado: fichas negras editables con número o sigla, banca de 6 nombres, flechas de movimiento, ataque y defensa, exportación a PNG, SVG o JSON |
@@ -50,9 +48,10 @@ Un panal de hexágonos. Cada celda es una herramienta.
     ├── uuid.html
     ├── armonias.html     # armonías por teoría del color (HSL)
     ├── paleta.html       # constructor de paletas (estética galería)
-    ├── qr-acrata.html    # QR con la Ⓐ dibujada por los módulos
-    ├── qr-imagen.html    # QR coloreado desde una imagen
-    ├── qr-sello.html     # QR circular tipo sello con frases en arco
+    ├── qr.html           # QR con tres modos: Acrata, Imagen y Sello
+    ├── qr-acrata.html    # modo Acrata (subpágina de qr.html)
+    ├── qr-imagen.html    # modo Imagen (subpágina de qr.html)
+    ├── qr-sello.html     # modo Sello (subpágina de qr.html)
     ├── grabado.html      # imagen → grabado de 1890 (canvas)
     ├── mapa-mental.html  # lienzo de nodos y vínculos
     ├── futbolito.html    # pizarra de alineación
@@ -61,7 +60,7 @@ Un panal de hexágonos. Cada celda es una herramienta.
 
 Sin build, sin dependencias externas en runtime, sin frameworks. HTML + CSS + JS puro.
 
-**Paleta** tiene diseño propio (no usa `tool.css`): estética de galería contemporánea. **QR Acrata**, **QR Imagen** y **QR Sello** también tienen diseño propio (hoja oscuro/amarillo). **Grabado** procesa la imagen en `<canvas>` sin subirla a ningún sitio. Las demás usan `assets/tool.css`.
+**Paleta** tiene diseño propio (no usa `tool.css`): estética de galería contemporánea. **QR** (Acrata, Imagen y Sello) también tiene diseño propio (hoja oscuro/amarillo). **Grabado** procesa la imagen en `<canvas>` sin subirla a ningún sitio. Las demás usan `assets/tool.css`.
 
 ## Agregar una util nueva
 

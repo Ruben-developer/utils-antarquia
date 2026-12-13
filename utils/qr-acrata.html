@@ -6,6 +6,8 @@
 <title>QR Acrata — Utils Antarquía</title>
 <meta name="description" content="Genera un QR con la silueta Ⓐ de Antarquía. Tres formas, grosor y puntos ajustables, descarga PNG y SVG y verificación en el navegador.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,4 92,27 92,73 50,96 8,73 8,27' fill='%23ffc800'/%3E%3Cpolygon points='50,14 84,33 84,67 50,86 16,67 16,33' fill='%230a0a0a'/%3E%3C/svg%3E">
+<link rel="canonical" href="https://utils.antarquia.cl/utils/qr.html#acrata">
+<script>if(/(?:^|[?&])embed=1(?:&|$)/.test(location.search))document.documentElement.classList.add('embed');</script>
 <style>
 /* Layout: zine/fotocopia. Entrada + controles a la izquierda, QR grande a la derecha; en móvil el QR va entre la entrada y los controles. */
 :root{
@@ -103,12 +105,20 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:28px}
 }
 .top a:hover,.top a:focus-visible{background:var(--accent);border-color:var(--accent);color:#000}
 @media (prefers-reduced-motion:no-preference){.btn,.seg button{transition:background .12s,color .12s}}
+
+/* modo embebido: se usa desde qr.html */
+.family{display:inline-block;margin:0 0 14px;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);text-decoration:none;border-bottom:1px solid var(--line-2);padding-bottom:2px}
+.family:hover,.family:focus-visible{color:#ffd83d}
+html.embed body{margin:0;padding:14px 0 26px}
+html.embed .wrap{max-width:none}
+html.embed .top,html.embed .family{display:none}
 </style>
 </head>
 <body>
 
 <div class="wrap">
   <div class="top"><a href="../index.html">← panal</a><span class="lbl" style="margin:0;color:var(--dim)"><b style="color:var(--accent)">utils</b> / antarquía</span></div>
+<a class="family" href="qr.html#acrata">← todas las formas de QR</a>
   <header>
     <div class="hexico" aria-hidden="true">
       <svg class="logo" viewBox="0 0 100 100" fill="none" stroke="currentColor">
@@ -367,6 +377,24 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:28px}
 
   window.__qr = {state:state, render:render, getLast:function(){return last;}};
   render();
+})();
+</script>
+<script>
+(function(){
+  if(!document.documentElement.classList.contains('embed')) return;
+  var lastH=0, raf=0;
+  function send(){
+    var h=Math.ceil(document.body.scrollHeight);
+    if(Math.abs(h-lastH)>1){ lastH=h; parent.postMessage({type:'qr-embed-height', height:h}, '*'); }
+  }
+  function schedule(){ if(raf) cancelAnimationFrame(raf); raf=requestAnimationFrame(send); }
+  if(window.ResizeObserver) new ResizeObserver(schedule).observe(document.body);
+  window.addEventListener('message', function(e){
+    if(e.data && e.data.type==='qr-embed-measure') schedule();
+  });
+  window.addEventListener('load', schedule);
+  window.addEventListener('resize', schedule);
+  [80, 500, 1200].forEach(function(t){ setTimeout(schedule, t); });
 })();
 </script>
 </body>
