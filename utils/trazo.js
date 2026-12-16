@@ -971,7 +971,7 @@
     let dw, dh, ox, oy;
     if (va > sa) { dw = w; dh = w / va; ox = 0; oy = (h - dh) / 2; }
     else { dh = h; dw = h * va; ox = (w - dw) / 2; oy = 0; }
-    return { x: ox + x * dw, y: oy + y * dh };
+    return { x: ox + x * dw, y: oy + ny * dh };
   }
   function detectHand(now) {
     if (!state.sourceActive || handState !== 'ready' || !hand.landmarker) return;
@@ -1646,12 +1646,16 @@
     if (vkeysEl) vkeysEl.querySelectorAll('.vkey.hover').forEach((b) => { b.classList.remove('hover'); setDwellBar(b, 0); });
   }
   function vkeyAtStage(x, y) {
+    if (!vkeysEl || vkeysEl.hidden) return null;
     const r = stage.getBoundingClientRect();
     if (!r.width || !r.height) return null;
-    const el = document.elementFromPoint(r.left + x, r.top + y);
-    if (!el || !el.closest) return null;
-    const btn = el.closest('.vkey');
-    return btn && vkeysEl.contains(btn) ? btn : null;
+    const cx = r.left + x, cy = r.top + y;
+    const btns = vkeysEl.querySelectorAll('.vkey');
+    for (const btn of btns) {
+      const b = btn.getBoundingClientRect();
+      if (b.width && cx >= b.left && cx <= b.right && cy >= b.top && cy <= b.bottom) return btn;
+    }
+    return null;
   }
   function updatePan(dt, now) {
     if (state.mode !== 'pantalla') return;
