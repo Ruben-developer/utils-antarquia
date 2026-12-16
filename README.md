@@ -23,6 +23,7 @@ Un panal de hexágonos. Cada celda es una herramienta.
 | Mapa mental | Lienzo de ideas: nodos conceptuales, textos largos, preguntas y tareas, enlazados con etiquetas y flechas; varios mapas guardados, búsqueda, deshacer y exportación a JSON o Markdown |
 | Futbolito | Pizarra de alineación de 6 o 7 por lado: fichas negras editables con número o sigla, banca de 6 nombres, flechas de movimiento, ataque y defensa, exportación a PNG, SVG o JSON |
 | Kanban | Varios tableros de tareas con columnas, arrastrar y soltar, prioridad, etiquetas, responsable, checklist, fecha y recordatorio; vistas de agenda y calendario, avisos en la página, exportación a JSON, Markdown e `.ics`. Todo se guarda en el navegador |
+| Trazo | Descifra lo que se escribe con lápiz (aire con la mano o el puntero, papel con OCR), teclado físico calibrado por 4 esquinas (permanencia o clics de sonido) o teclado QWERTY en pantalla (toque, permanencia o pinza), desde cámara o video; muestra mensaje, confianza, alternativas, idioma, layout, motivo del resultado, estadísticas, línea de tiempo y exportaciones TXT, Markdown y JSON. Todo local, con MediaPipe, Tesseract.js y una CNN propia incluidas en `assets/vendor/trazo/` |
 
 ## Estructura
 
@@ -36,7 +37,8 @@ Un panal de hexágonos. Cada celda es una herramienta.
 │   ├── fonts/            # Anton + Space Mono (para QR Acrata)
 │   └── vendor/
 │       ├── qrcode.js     # qrcode-generator 1.4.4 (MIT)
-│       └── jsQR.js       # jsQR 1.4.0 (Apache-2.0)
+│       ├── jsQR.js       # jsQR 1.4.0 (Apache-2.0)
+│       └── trazo/        # MediaPipe Hands, Tesseract.js + spa/eng, CNN Trazo y AudioWorklet locales
 └── utils/
     ├── base64.html
     ├── hash.html
@@ -55,12 +57,13 @@ Un panal de hexágonos. Cada celda es una herramienta.
     ├── grabado.html      # imagen → grabado de 1890 (canvas)
     ├── mapa-mental.html  # lienzo de nodos y vínculos
     ├── futbolito.html    # pizarra de alineación
-    └── kanban.html       # tableros de tareas, agenda y calendario
+    ├── kanban.html       # tableros de tareas, agenda y calendario
+    └── trazo.html        # descifra lápiz, teclado físico o pantalla (local)
 ```
 
 Sin build, sin dependencias externas en runtime, sin frameworks. HTML + CSS + JS puro.
 
-**Paleta** tiene diseño propio (no usa `tool.css`): estética de galería contemporánea. **QR** (Acrata, Imagen y Sello) también tiene diseño propio (hoja oscuro/amarillo). **Grabado** procesa la imagen en `<canvas>` sin subirla a ningún sitio. Las demás usan `assets/tool.css`.
+**Paleta** tiene diseño propio (no usa `tool.css`): estética de galería contemporánea. **QR** (Acrata, Imagen y Sello) también tiene diseño propio (hoja oscuro/amarillo). **Grabado** procesa la imagen en `<canvas>` sin subirla a ningún sitio. **Trazo** tiene diseño propio (hoja oscuro/amarillo) y carga sus motores y modelos locales desde `assets/vendor/trazo/` (~32 MB): no llama a backend ni CDN. Las demás usan `assets/tool.css`.
 
 ## Agregar una util nueva
 
