@@ -120,12 +120,6 @@
     if (key.kind === 'space') return 'espacio';
     return key.label;
   }
-  function physicalOverlayLabel(key) {
-    if (key.kind === 'char') return phys.shift ? key.upper : key.lower;
-    if (key.kind === 'space') return '␣';
-    if (key.kind === 'shift') return '⇧';
-    return key.label;
-  }
   function keyAria(key) {
     const names = { backspace: 'Borrar', enter: 'Enter', shift: 'Mayús', space: 'Espacio' };
     const base = names[key.kind] || key.lower || key.label;
@@ -138,24 +132,25 @@
 
   /* ---------- estado global ---------- */
   const stage = $('stage'), video = $('video'), overlay = $('overlay'), octx = overlay.getContext('2d');
-  const vkeysEl = $('vkeys'), calHandlesEl = $('cal-handles'), hudEl = $('hud');
+  const vkeysEl = $('vkeys');
   let stageW = 0, stageH = 0, overlayDpr = 1;
 
   const state = {
     mode: 'lapiz',
     selected: {
-      lapizSub: 'aire', lapizGesto: 'pinza', fisLayout: 'es', fisSound: 'off', fisDwell: 380, fisMult: 3.2,
-      panLayout: 'es', panGesto: 'dwell', panDwell: 850, ocrLang: 'spa+eng'
+      lapizSub: 'aire', lapizGesto: 'indice', airTrace: false,
+      fisLayout: 'es', fisSound: 'off', fisSens: 13, fisZones: false, fisMult: 3.2,
+      panLayout: 'es', panSens: 12, panKeys: false, ocrLang: 'spa+eng'
     },
     layouts: { es: LAYOUT_ES, en: LAYOUT_EN },
     sourceType: null, sourceName: '', sourceMeta: null, sourceActive: false,
     mirror: false, sessionStart: 0, sessionActive: false,
     message: '', chars: [], events: [], lastAir: null, lastWhy: '', lastOcr: null,
-    fps: 0,
+    fps: 0, blind: { fisico: null, pantalla: null },
     stats: freshStats()
   };
   function freshStats() {
-    return { airLetters: 0, keys: 0, clicks: 0, clicksUsed: 0, clicksSkipped: 0, ocrRuns: 0, corrections: 0, detectFrames: 0, handFrames: 0, pressedKeys: 0 };
+    return { airLetters: 0, keys: 0, clicks: 0, clicksUsed: 0, clicksSkipped: 0, taps: 0, ocrRuns: 0, corrections: 0, detectFrames: 0, handFrames: 0, pressedKeys: 0 };
   }
   function elapsed() { return state.sessionActive && state.sessionStart ? Math.max(0, Date.now() - state.sessionStart) : 0; }
   function ensureSession() {
@@ -222,14 +217,17 @@
   function currentMethod() {
     if (state.mode === 'lapiz') {
       return state.selected.lapizSub === 'aire'
-        ? 'Lápiz en el aire · CNN Trazo 36 clases (0-9, A-Z)'
-        : 'Lápiz en papel · OCR Tesseract.js LSTM (' + state.selected.ocrLang + ')';
+        ? 'Mano en el aire · CNN Trazo 36 clases · trazo invisible'
+        : 'Papel · OCR Tesseract.js LSTM (' + state.selected.ocrLang + ')';
     }
     if (state.mode === 'fisico') {
       const snd = state.selected.fisSound;
-      return 'Teclado físico · homografía ' + layoutLabel('fisLayout') + ' + ' + (snd === 'off' ? 'permanencia' : (snd === 'mic' ? 'clics de micrófono' : 'clics del audio del video'));
+      const cal = state.blind.fisico && state.blind.fisico.layout === state.selected.fisLayout ? '3 poses' : 'sin calibrar';
+      return 'Físico ' + layoutLabel('fisLayout') + ' a ciegas · ' + cal + ' + pulsación de yema' +
+        (snd === 'off' ? '' : (snd === 'mic' ? ' · clics de micrófono' : ' · clics del audio'));
     }
-    return 'Teclado en pantalla · QWERTY ' + layoutLabel('panLayout') + ' · ' + (state.selected.panGesto === 'dwell' ? 'permanencia' : 'pinza') + ' o toque';
+    const cal = state.blind.pantalla && state.blind.pantalla.layout === state.selected.panLayout ? '4 esquinas' : 'sin calibrar';
+    return 'Pantalla ' + layoutLabel('panLayout') + ' a ciegas · ' + cal + ' + toque';
   }
   function charsMethodSummary() {
     const kinds = {};
@@ -244,13 +242,17 @@
   }
   function currentLayoutFact() {
     if (state.mode === 'lapiz') return state.selected.lapizSub === 'aire' ? 'Trazo libre · 36 clases (0-9, A-Z)' : 'Papel · OCR sin layout';
-    if (state.mode === 'fisico') return 'Físico ' + layoutLabel('fisLayout') + ' · rejilla 15×5 calibrada';
-    return 'Pantalla QWERTY ' + layoutLabel('panLayout') + ' · rejilla 15×5';
+    if (state.mode === 'fisico') {
+      const f = state.blind.fisico;
+      return 'Físico ' + layoutLabel('fisLayout') + (f && f.layout === state.selected.fisLayout ? ' · calibración de 3 poses' : ' · sin calibrar');
+    }
+    const p = state.blind.pantalla;
+    return 'Pantalla QWERTY ' + layoutLabel('panLayout') + (p && p.layout === state.selected.panLayout ? ' · calibración de 4 esquinas' : ' · sin calibrar');
   }
   function currentMotorFact() {
-    if (state.mode === 'lapiz') return state.selected.lapizSub === 'aire' ? 'MediaPipe Hands (yema/pinza) + CNN Trazo propia en JS' : 'Tesseract.js 7 (WASM SIMD LSTM) + spa/eng locales';
-    if (state.mode === 'fisico') return 'MediaPipe Hands + homografía 4 esquinas + Web Audio (analizador RMS) / permanencia';
-    return 'MediaPipe Hands + teclado QWERTY DOM (toque, permanencia o pinza)';
+    if (state.mode === 'lapiz') return state.selected.lapizSub === 'aire' ? 'MediaPipe Hands (2 manos, 21 puntos) + CNN Trazo propia en JS' : 'Tesseract.js 7 (WASM SIMD LSTM) + spa/eng locales';
+    if (state.mode === 'fisico') return 'MediaPipe Hands + ajuste afín de 3 poses + detector de pulsaciones por yema';
+    return 'MediaPipe Hands + homografía de 4 esquinas + detector de toques';
   }
   function engineStateText() {
     const hs = handState === 'ready' ? 'listo' : handState === 'loading' ? 'cargando…' : handState === 'error' ? 'no disponible' : 'sin usar';
@@ -338,7 +340,7 @@
     $('fact-idioma').innerHTML = esc(lang.label) + '<span class="sub">' + esc(lang.why) + ' · estimación local</span>';
     $('fact-layout').textContent = currentLayoutFact();
     $('fact-motor').textContent = currentMotorFact();
-    $('fact-why').textContent = state.lastWhy || 'Todavía no hay inferencias. Activa una fuente o usa el puntero, el teclado en pantalla o la hoja de ejemplo.';
+    $('fact-why').textContent = state.lastWhy || 'Todavía no hay inferencias. Activa la cámara o sube un video; Trazo solo necesita ver tus manos, no el teclado ni la pantalla.';
   }
   function renderStats() {
     const nChars = charCount();
@@ -351,8 +353,11 @@
     setText($('st-confmin'), cs.min === null ? '—' : pct(cs.min));
     setText($('st-letters'), String(state.stats.airLetters));
     setText($('st-keys'), String(state.stats.keys));
-    setText($('st-clicks'), state.stats.clicksUsed + ' / ' + state.stats.clicks);
-    setText($('st-hand'), state.stats.detectFrames > 0 ? Math.round(state.stats.handFrames / state.stats.detectFrames * 100) + ' %' : '—');
+    setText($('st-clicks'), state.stats.taps + (state.stats.clicks ? ' · ' + state.stats.clicksUsed + '♪' : ''));
+    setText($('st-hand'), hand.hands.length ? hand.hands.length + ' · ' +
+      (state.stats.detectFrames > 0 ? Math.round(state.stats.handFrames / state.stats.detectFrames * 100) : 0) + ' %' : '—');
+    const fit = activeFit(state.mode);
+    setText($('st-calerr'), fit ? (fit.residual ? fmtNum(fit.residual, 1) + ' px' : '4 esq.') : '—');
     setText($('st-fps'), state.sourceActive ? String(Math.round(state.fps || 0)) : '—');
     setText($('st-events'), String(state.events.length));
   }
@@ -427,13 +432,18 @@
     const cs = confStats(), lang = detectLanguage(state.message);
     return {
       app: 'Trazo', version: '1.0', site: 'utils.antarquia.cl', generatedAt: new Date().toISOString(),
-      mode: state.mode, modeLabel: state.mode === 'lapiz' ? 'Lápiz' : state.mode === 'fisico' ? 'Teclado físico' : 'Teclado en pantalla',
+      mode: state.mode, modeLabel: modeName(state.mode),
       submodo: state.mode === 'lapiz' ? state.selected.lapizSub : null,
       source: { type: state.sourceType, name: state.sourceName, active: state.sourceActive, summary: sourceSummary(), meta: state.sourceMeta },
       config: {
         mirror: state.mirror, layout: state.mode === 'fisico' ? layoutLabel('fisLayout') : state.mode === 'pantalla' ? layoutLabel('panLayout') : null,
-        airGesture: state.selected.lapizGesto, airPauseMs: AIR_PAUSE, physicalSound: state.selected.fisSound, physicalDwellMs: state.selected.fisDwell,
-        soundMultiplier: audio.mult, virtualTrigger: state.selected.panGesto, virtualDwellMs: state.selected.panDwell, ocrLang: state.selected.ocrLang
+        airGesture: state.selected.lapizGesto, airPauseMs: AIR_PAUSE, airTraceVisible: state.selected.airTrace,
+        physicalSound: state.selected.fisSound, physicalSensitivity: state.selected.fisSens,
+        panSensitivity: state.selected.panSens, ocrLang: state.selected.ocrLang,
+        calibration: {
+          fisico: state.blind.fisico ? { layout: state.blind.fisico.layout, residualPx: state.blind.fisico.residual, points: state.blind.fisico.n } : null,
+          pantalla: state.blind.pantalla ? { layout: state.blind.pantalla.layout, corners: state.blind.pantalla.corners } : null
+        }
       },
       message: state.message,
       confidence: { average: cs.avg, minimum: cs.min, samples: cs.n },
@@ -932,7 +942,8 @@
 
   /* ---------- seguimiento de manos (MediaPipe local) ---------- */
   const hand = {
-    landmarker: null, loading: null, lastDetect: 0, landmarks: null, pts: null,
+    landmarker: null, loading: null, lastDetect: 0,
+    hands: [], landmarks: null, pts: null,
     tip: null, pinch: false, near: 1, indexExt: false, prevPinch: false, t: 0,
     warned: false, wasPresent: false
   };
@@ -949,7 +960,7 @@
       const fileset = await mp.FilesetResolver.forVisionTasks(VENDOR + 'mediapipe/wasm');
       const landmarker = await mp.HandLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: VENDOR + 'mediapipe/hand_landmarker.task', delegate: 'CPU' },
-        runningMode: 'VIDEO', numHands: 1,
+        runningMode: 'VIDEO', numHands: 2,
         minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
       });
       hand.landmarker = landmarker;
@@ -999,56 +1010,699 @@
       return;
     }
     state.stats.detectFrames++;
-    const lm = res && res.landmarks && res.landmarks[0];
-    if (lm && lm.length === 21) {
-      state.stats.handFrames++;
-      hand.landmarks = lm; hand.t = now;
+    processHandResult(res, now);
+  }
+
+  function meanX(pts) {
+    let s = 0;
+    for (const p of pts) s += p.x;
+    return s / Math.max(1, pts.length);
+  }
+  function handCategory(res, i) {
+    const arr = (res && (res.handednesses || res.handedness)) || [];
+    const cat = arr[i] && (arr[i][0] || arr[i]);
+    if (!cat) return '';
+    const raw = String(cat.categoryName || cat.displayName || cat.label || cat.category || '').toLowerCase();
+    return raw.indexOf('left') >= 0 ? 'left' : raw.indexOf('right') >= 0 ? 'right' : '';
+  }
+  function pickPrimaryHand(list) {
+    if (!list.length) return null;
+    const ext = list.filter((h) => h.indexExt);
+    if (ext.length === 1) return ext[0];
+    if (ext.length > 1) return ext.find((h) => h.role === 'right') || ext[0];
+    return list.find((h) => h.role === 'right') || list[0];
+  }
+  function processHandResult(res, now) {
+    const arr = (res && res.landmarks) || [];
+    const list = [];
+    for (let i = 0; i < arr.length; i++) {
+      const lm = arr[i];
+      if (!lm || lm.length < 21) continue;
       const pts = lm.map((p) => videoNormToStage(p.x, p.y));
-      hand.pts = pts;
-      hand.tip = { x: pts[8].x, y: pts[8].y, t: now };
       const scale = Math.max(18, Math.hypot(pts[0].x - pts[9].x, pts[0].y - pts[9].y));
-      hand.near = Math.hypot(pts[4].x - pts[8].x, pts[4].y - pts[8].y) / scale;
-      hand.pinch = hand.pinch ? hand.near < 0.72 : hand.near < 0.5;
       const wristIndex = Math.hypot(pts[0].x - pts[8].x, pts[0].y - pts[8].y);
       const wristMcp = Math.max(1, Math.hypot(pts[0].x - pts[5].x, pts[0].y - pts[5].y));
-      hand.indexExt = wristIndex > 1.3 * wristMcp;
-      handleHandResult(now);
-      hand.prevPinch = hand.pinch;
-      hand.wasPresent = true;
+      const indexExt = wristIndex > 1.3 * wristMcp;
+      const near = Math.hypot(pts[4].x - pts[8].x, pts[4].y - pts[8].y) / scale;
+      const cat = handCategory(res, i);
+      const h = {
+        lm, pts, scale, near, indexExt, cat,
+        pinch: false, prevPinch: false,
+        tip: { x: pts[8].x, y: pts[8].y, z: lm[8].z || 0, t: now }
+      };
+      h.pinch = near < 0.5;
+      list.push(h);
+    }
+    // Rol del usuario: al mirar de frente a la cámara, su mano derecha aparece a la izquierda.
+    if (list.length >= 2) {
+      const sorted = list.slice().sort((a, b) => meanX(a.pts) - meanX(b.pts));
+      sorted[0].role = 'right'; sorted[0].roleWhy = 'mano a la izquierda de la imagen';
+      for (let i = 1; i < sorted.length; i++) { sorted[i].role = 'left'; sorted[i].roleWhy = 'mano a la derecha de la imagen'; }
+    } else if (list.length === 1) {
+      const h = list[0];
+      const byThumb = h.lm[4].x < h.lm[17].x ? 'right' : 'left';
+      h.role = h.cat || byThumb;
+      h.roleWhy = h.cat ? 'MediaPipe' : 'pulgar frente al meñique';
+    }
+    hand.hands = list;
+    if (list.length) {
+      state.stats.handFrames++;
+      const primary = pickPrimaryHand(list);
+      hand.landmarks = primary.lm; hand.pts = primary.pts; hand.tip = primary.tip;
+      hand.pinch = primary.pinch; hand.near = primary.near; hand.indexExt = primary.indexExt;
+      hand.t = now; hand.wasPresent = true;
     } else {
       hand.landmarks = null; hand.pts = null; hand.tip = null;
-      hand.pinch = false; hand.indexExt = false; hand.prevPinch = false; hand.wasPresent = false;
+      hand.pinch = false; hand.indexExt = false; hand.wasPresent = false;
       if (air.handDown) { air.handDown = false; air.handStroke = null; scheduleAirPause(); }
     }
+    handleHandResult(now);
+    blindOnFrame(now);
+    if (list.length) hand.prevPinch = hand.pinch;
   }
   function drawHandSkeleton(ctx, now) {
-    if (!hand.pts || !hand.t || now - hand.t > 320) return;
-    const pts = hand.pts;
+    if (!hand.hands || !hand.hands.length) return;
+    for (const h of hand.hands) {
+      const pts = h.pts;
+      if (!pts || now - h.tip.t > 360) continue;
+      ctx.save();
+      ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(143,214,194,.55)';
+      for (const [a, b] of HAND_LINKS) {
+        ctx.beginPath(); ctx.moveTo(pts[a].x, pts[a].y); ctx.lineTo(pts[b].x, pts[b].y); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,200,0,.7)';
+      for (const p of pts) { ctx.beginPath(); ctx.arc(p.x, p.y, 1.9, 0, TAU); ctx.fill(); }
+      // Las cinco yemas: son lo único que Trazo necesita para teclear.
+      for (const idx of [4, 8, 12, 16, 20]) {
+        ctx.beginPath(); ctx.arc(pts[idx].x, pts[idx].y, 3, 0, TAU);
+        ctx.fillStyle = idx === 8 ? '#ffc800' : 'rgba(255,200,0,.55)'; ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  /* ============================================================
+     PARTE 3B · inferencia a ciegas
+     Calibración sin ver el teclado/pantalla y detección de pulsaciones
+     por el descenso de cada yema. Nada de esto lee la referencia.
+     ============================================================ */
+
+  const BLIND_KEY = 'trazo.blind.v2';
+  const FINGER_TIPS = [4, 8, 12, 16, 20];
+  const FINGER_NAMES = ['pulgar', 'índice', 'corazón', 'anular', 'meñique'];
+  const Z_WEIGHT = 0.28;
+  const CAL_STABLE_MS = 900;
+  const blind = {
+    cal: { kind: null, active: false, step: 0, stable: 0, lastT: 0, samples: [], lastSig: null, captures: [], corners: [] },
+    tracks: new Map(),
+    lastTap: null,
+    flashTip: null,
+    liveT: 0
+  };
+
+  function median(nums) {
+    if (!nums.length) return 0;
+    const a = nums.slice().sort((x, y) => x - y);
+    const m = a.length >> 1;
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  }
+  function loadBlindStore() {
+    let raw = null;
+    try { raw = localStorage.getItem(BLIND_KEY); } catch (e) { raw = null; }
+    if (!raw) return;
+    try {
+      const o = JSON.parse(raw) || {};
+      if (o.fisico && Array.isArray(o.fisico.affine) && o.fisico.affine.length === 6) state.blind.fisico = o.fisico;
+      if (o.pantalla && Array.isArray(o.pantalla.H) && o.pantalla.H.length === 9) state.blind.pantalla = o.pantalla;
+    } catch (e) { /* almacenamiento corrupto: se ignora */ }
+  }
+  function saveBlindStore() {
+    try { localStorage.setItem(BLIND_KEY, JSON.stringify({ fisico: state.blind.fisico, pantalla: state.blind.pantalla })); } catch (e) { /* modo privado */ }
+  }
+  function activeFit(kind) {
+    const raw = kind === 'fisico' ? state.blind.fisico : kind === 'pantalla' ? state.blind.pantalla : null;
+    if (!raw) return null;
+    if (kind === 'fisico') {
+      if (raw.layout !== state.selected.fisLayout || !Array.isArray(raw.affine)) return null;
+    } else if (raw.layout !== state.selected.panLayout || !Array.isArray(raw.H)) return null;
+    // La calibración se guarda en píxeles del escenario; si la ventana cambia de
+    // tamaño, se reescala para que el teclado inferido siga en su sitio.
+    if (!raw.sw || !raw.sh || !stageW || !stageH) return raw;
+    const sx = stageW / raw.sw, sy = stageH / raw.sh;
+    if (Math.abs(sx - 1) < 0.002 && Math.abs(sy - 1) < 0.002) return raw;
+    if (kind === 'fisico') {
+      const A = raw.affine;
+      return Object.assign({}, raw, { affine: [A[0] / sx, A[1] / sy, A[2], A[3] / sx, A[4] / sy, A[5]] });
+    }
+    const H = raw.H;
+    return Object.assign({}, raw, { H: [H[0] / sx, H[1] / sy, H[2], H[3] / sx, H[4] / sy, H[5], H[6] / sx, H[7] / sy, H[8]] });
+  }
+  function applyAffine(A, x, y) {
+    return { u: A[0] * x + A[1] * y + A[2], v: A[3] * x + A[4] * y + A[5] };
+  }
+  function invertAffine(A) {
+    const a = A[0], b = A[1], c = A[2], d = A[3], e = A[4], f = A[5];
+    const det = a * e - b * d;
+    if (Math.abs(det) < 1e-12) return null;
+    return [e / det, -b / det, (b * f - c * e) / det, -d / det, a / det, (c * d - a * f) / det];
+  }
+  function affineResidual(A, pts) {
+    const inv = invertAffine(A);
+    if (!inv) return 999;
+    let sum = 0;
+    for (const p of pts) {
+      const q = applyAffine(inv, p.u, p.v);
+      sum += Math.hypot(q.u - p.x, q.v - p.y);
+    }
+    return sum / Math.max(1, pts.length);
+  }
+  function fitAffine(pts) {
+    let Sxx = 0, Sxy = 0, Sx = 0, Syy = 0, Sy = 0, n = 0;
+    let Sxu = 0, Syu = 0, Su = 0, Sxv = 0, Syv = 0, Sv = 0;
+    for (const p of pts) {
+      Sxx += p.x * p.x; Sxy += p.x * p.y; Sx += p.x;
+      Syy += p.y * p.y; Sy += p.y; n++;
+      Sxu += p.x * p.u; Syu += p.y * p.u; Su += p.u;
+      Sxv += p.x * p.v; Syv += p.y * p.v; Sv += p.v;
+    }
+    if (n < 5) return null;
+    const M = [[Sxx, Sxy, Sx], [Sxy, Syy, Sy], [Sx, Sy, n]];
+    const au = solveLinear(M.map((r) => r.slice()), [Sxu, Syu, Su]);
+    const av = solveLinear(M.map((r) => r.slice()), [Sxv, Syv, Sv]);
+    if (!au || !av) return null;
+    const A = [au[0], au[1], au[2], av[0], av[1], av[2]];
+    return { A, residual: affineResidual(A, pts), n };
+  }
+  function keyByChar(layout, ch) {
+    for (const row of layout.rows) for (const k of row) if (k.kind === 'char' && k.lower === ch) return k;
+    return null;
+  }
+  function poseSpecs(layout) {
+    const en = layout.id === 'en';
+    return [
+      { id: 'home', label: 'fila central', hint: en ? 'A S D F · J K L ;' : 'A S D F · J K L Ñ', left: ['a', 's', 'd', 'f'], right: en ? ['j', 'k', 'l', ';'] : ['j', 'k', 'l', 'ñ'] },
+      { id: 'top', label: 'fila superior', hint: 'Q W E R · U I O P', left: ['q', 'w', 'e', 'r'], right: ['u', 'i', 'o', 'p'] },
+      { id: 'bottom', label: 'fila inferior', hint: 'Z X C V · N M , .', left: ['z', 'x', 'c', 'v'], right: ['n', 'm', ',', '.'] }
+    ];
+  }
+  function roleTips(role) { return role === 'left' ? [20, 16, 12, 8] : [8, 12, 16, 20]; }
+  function keyCenter(k) { return { u: k.x + k.w / 2, v: k.row + 0.5 }; }
+  function rectDistance(k, u, v) {
+    const dx = Math.max(k.x - u, 0, u - (k.x + k.w));
+    const dy = Math.max(k.row - v, 0, v - (k.row + 1));
+    return Math.hypot(dx, dy);
+  }
+  function keyCandidates(layout, u, v, sigma) {
+    const all = [];
+    for (const row of layout.rows) {
+      for (const k of row) {
+        const d = rectDistance(k, u, v);
+        const inside = d === 0;
+        // Margen al borde: positivo dentro de la tecla, negativo fuera.
+        const margin = inside
+          ? Math.min(u - k.x, k.x + k.w - u, v - k.row, k.row + 1 - v)
+          : -d;
+        const s = Math.exp(-(d * d) / (2 * sigma * sigma));
+        all.push({ key: k, d, s, inside, margin });
+      }
+    }
+    // La tecla que contiene el punto manda; el resto se ordena por cercanía.
+    all.sort((a, b) => (a.inside !== b.inside) ? (a.inside ? -1 : 1) : (a.inside ? b.margin - a.margin : (b.s - a.s) || (a.d - b.d)));
+    return all.slice(0, 4);
+  }
+  function blindSig(now) {
+    let sum = 0;
+    for (const h of hand.hands) sum += h.scale;
+    return Math.max(20, sum / Math.max(1, hand.hands.length));
+  }
+  function pressSignal(h, idx) {
+    const p = h.pts[idx];
+    const z = (h.lm[idx] && h.lm[idx].z) || 0;
+    return p.y + z * (stageW || 640) * Z_WEIGHT;
+  }
+  function fingerName(i) { return FINGER_NAMES[i] || ('dedo ' + (i + 1)); }
+  function resetBlindTracks() {
+    blind.tracks.clear();
+    blind.lastTap = null;
+    blind.flashTip = null;
+  }
+
+  /* ---------- calibración guiada ---------- */
+  function blindCalPrompt() {
+    const c = blind.cal;
+    if (!c.active) {
+      if (state.mode === 'fisico') {
+        const f = activeFit('fisico');
+        return f ? 'Calibrado ' + layoutLabel('fisLayout') + ' · error medio ' + fmtNum(f.residual, 1) + ' px · 3 poses'
+          : 'Sin calibrar · pulsa «Calibrar a ciegas»';
+      }
+      const p = activeFit('pantalla');
+      return p ? 'Calibrado ' + layoutLabel('panLayout') + ' · 4 esquinas · listo para tocar'
+        : 'Sin calibrar · toca «Calibrar pantalla» y sigue las cuatro esquinas';
+    }
+    if (c.kind === 'fisico') {
+      const layout = state.layouts[state.selected.fisLayout];
+      const poses = poseSpecs(layout);
+      const pose = poses[c.step];
+      if (!pose) return 'Calculando calibración…';
+      return 'Paso ' + (c.step + 1) + '/3 · apoya los dedos en la ' + pose.label + ' (' + pose.hint + ') · mantén 1 s';
+    }
+    const names = ['arriba-izquierda', 'arriba-derecha', 'abajo-derecha', 'abajo-izquierda'];
+    return 'Esquina ' + (c.step + 1) + '/4 · mantén el índice en la esquina ' + names[c.step] + ' del teclado en pantalla';
+  }
+  function updateBlindUI(force) {
+    const btnF = $('btn-fis-cal'), btnP = $('btn-pan-cal');
+    if (btnF) setText(btnF, blind.cal.active && blind.cal.kind === 'fisico' ? 'Cancelar calibración' : 'Calibrar a ciegas');
+    if (btnP) setText(btnP, blind.cal.active && blind.cal.kind === 'pantalla' ? 'Cancelar calibración' : 'Calibrar pantalla');
+    setText($('cal-status'), blindCalPrompt());
+    const f = activeFit('fisico');
+    const p = activeFit('pantalla');
+    if (state.mode === 'fisico' && !blind.cal.active && !f) {
+      setText($('fis-live'), 'La cámara solo necesita ver tus manos. Calibra con tres poses y luego teclea.');
+    }
+    if (state.mode === 'pantalla' && !blind.cal.active && !p) {
+      setText($('pan-live'), 'La cámara no lee la pantalla: calibra sus cuatro esquinas y toca.');
+    }
+    if (force) renderStats();
+  }
+  function startBlindCal(kind) {
+    if (!state.sourceActive) { toast('Activa la cámara o un video para calibrar'); return; }
+    if (blind.cal.active && blind.cal.kind === kind) { cancelBlindCal('cancelada por el usuario'); return; }
+    if (blind.cal.active) cancelBlindCal('cambió el modo de calibración');
+    blind.cal = { kind, active: true, step: 0, stable: 0, lastT: 0, samples: [], lastSig: null, captures: [], corners: [] };
+    resetBlindTracks();
+    addEvent('calibracion', kind === 'fisico' ? 'Calibración física iniciada' : 'Calibración táctil iniciada',
+      kind === 'fisico' ? 'tres poses: fila central, superior e inferior; el teclado no necesita verse' : 'cuatro esquinas del teclado en pantalla; la pantalla no se lee');
+    updateBlindUI(true);
+    toast(kind === 'fisico' ? 'Apoya los dedos como te indica la barra de estado' : 'Sigue las cuatro esquinas');
+  }
+  function cancelBlindCal(reason) {
+    if (!blind.cal.active) return;
+    const kind = blind.cal.kind;
+    blind.cal.active = false; blind.cal.step = 0; blind.cal.samples = []; blind.cal.lastSig = null;
+    addEvent('calibracion', 'Calibración cancelada', (reason || 'sin completar') + ' · no se cambió la calibración guardada');
+    updateBlindUI(true);
+    const bar = kind === 'fisico' ? $('fis-progress') : $('pan-progress');
+    if (bar) bar.style.width = '0%';
+  }
+  function forgetBlind(kind) {
+    state.blind[kind] = null;
+    saveBlindStore();
+    resetBlindTracks();
+    addEvent('calibracion', 'Calibración olvidada', kind === 'fisico' ? 'el teclado físico vuelve a estar sin calibrar' : 'la pantalla táctil vuelve a estar sin calibrar');
+    updateBlindUI(true);
+    toast('Calibración olvidada');
+  }
+  function calibratePhysical(now, dt) {
+    const layout = state.layouts[state.selected.fisLayout];
+    const poses = poseSpecs(layout);
+    const pose = poses[blind.cal.step];
+    if (!pose) return;
+    const found = {};
+    for (const h of hand.hands) if (h.role && !found[h.role]) found[h.role] = h;
+    if (!found.left || !found.right) {
+      blind.cal.stable = 0; blind.cal.samples = []; blind.cal.lastSig = null;
+      setText($('cal-status'), 'Paso ' + (blind.cal.step + 1) + '/3 · necesito las dos manos visibles · ' + pose.hint);
+      return;
+    }
+    const sig = [];
+    const pointMap = {};
+    for (const role of ['left', 'right']) {
+      const h = found[role];
+      pointMap[role] = {};
+      for (const idx of [20, 16, 12, 8]) {
+        const p = h.pts[idx];
+        pointMap[role][idx] = { x: p.x, y: p.y };
+        sig.push({ x: p.x, y: p.y });
+      }
+    }
+    let move = 999;
+    if (blind.cal.lastSig && blind.cal.lastSig.length === sig.length) {
+      let sum = 0;
+      for (let i = 0; i < sig.length; i++) sum += Math.hypot(sig[i].x - blind.cal.lastSig[i].x, sig[i].y - blind.cal.lastSig[i].y);
+      move = sum / sig.length;
+    }
+    blind.cal.lastSig = sig;
+    blind.cal.samples.push(pointMap);
+    if (blind.cal.samples.length > 22) blind.cal.samples.shift();
+    if (move < 1.4) blind.cal.stable += dt; else blind.cal.stable = 0;
+    const bar = $('fis-progress');
+    if (bar) bar.style.width = Math.round(clamp(blind.cal.stable / CAL_STABLE_MS, 0, 1) * 100) + '%';
+    setText($('cal-status'), 'Paso ' + (blind.cal.step + 1) + '/3 · ' + pose.label + ' · mantén (' +
+      Math.round(clamp(blind.cal.stable / CAL_STABLE_MS, 0, 1) * 100) + ' %) · ' + pose.hint);
+    if (blind.cal.stable < CAL_STABLE_MS) return;
+    // Captura: mediana de las últimas muestras para cada yema.
+    const captured = { rolePoints: { left: {}, right: {} }, pose };
+    for (const role of ['left', 'right']) {
+      for (const idx of [20, 16, 12, 8]) {
+        captured.rolePoints[role][idx] = {
+          x: median(blind.cal.samples.map((s) => s[role][idx].x)),
+          y: median(blind.cal.samples.map((s) => s[role][idx].y))
+        };
+      }
+    }
+    blind.cal.captures.push(captured);
+    blind.cal.step++;
+    blind.cal.stable = 0; blind.cal.samples = []; blind.cal.lastSig = null;
+    if (bar) bar.style.width = '0%';
+    if (blind.cal.step >= poses.length) finishPhysicalCal();
+    else updateBlindUI(false);
+  }
+  function finishPhysicalCal() {
+    const layout = state.layouts[state.selected.fisLayout];
+    const poses = poseSpecs(layout);
+    for (let i = 0; i < blind.cal.captures.length; i++) blind.cal.captures[i].pose = poses[i];
+    const build = (swap) => {
+      const pts = [];
+      for (const cap of blind.cal.captures) {
+        for (const spatial of ['left', 'right']) {
+          const eff = swap ? (spatial === 'left' ? 'right' : 'left') : spatial;
+          const chars = eff === 'left' ? cap.pose.left : cap.pose.right;
+          const order = roleTips(eff);
+          for (let i = 0; i < 4; i++) {
+            const key = keyByChar(layout, chars[i]);
+            const p = cap.rolePoints[spatial][order[i]];
+            if (!key || !p) continue;
+            const c = keyCenter(key);
+            pts.push({ x: p.x, y: p.y, u: c.u, v: c.v });
+          }
+        }
+      }
+      return { pts, fit: fitAffine(pts) };
+    };
+    let best = build(false);
+    let swapped = false;
+    // El intercambio de manos es un rescate, no una optimización: si los roles
+    // de MediaPipe ya encajan, no se permutan aunque el ajuste especular empate.
+    if (!best.fit || best.pts.length < 8 || best.fit.residual > 14) {
+      const alt = build(true);
+      if (alt.fit && (!best.fit || alt.fit.residual + 2 < best.fit.residual)) { best = alt; swapped = true; }
+    }
+    if (!best.fit || best.pts.length < 8) {
+      blind.cal.active = false;
+      addEvent('error', 'Calibración física incompleta', 'no se pudieron emparejar las yemas con las teclas de las tres poses');
+      setText($('cal-status'), 'Calibración incompleta · repite las tres poses con las dos manos');
+      updateBlindUI(true);
+      return;
+    }
+    const fit = best.fit;
+    if (fit.residual > 22) {
+      blind.cal.active = false;
+      addEvent('error', 'Calibración física imprecisa', 'error medio ' + fmtNum(fit.residual, 1) + ' px · repite las poses más quieto y con las manos completas');
+      setText($('cal-status'), 'Calibración imprecisa (' + fmtNum(fit.residual, 1) + ' px) · repite las tres poses');
+      updateBlindUI(true);
+      return;
+    }
+    state.blind.fisico = {
+      layout: layout.id, affine: fit.A, residual: fit.residual, n: fit.n,
+      sw: stageW, sh: stageH, swapped, ts: Date.now()
+    };
+    blind.cal.active = false;
+    saveBlindStore();
+    resetBlindTracks();
+    addEvent('calibracion', 'Calibración física lista',
+      '3 poses · ' + fit.n + ' yemas · error medio ' + fmtNum(fit.residual, 1) + ' px' + (swapped ? ' · manos intercambiadas' : ''));
+    setText($('fis-live'), 'Calibrado · teclea normal; cada descenso de una yema se convierte en una tecla.');
+    updateBlindUI(true);
+    toast('Calibración física lista');
+  }
+  function calibrateDigital(now, dt) {
+    const primary = pickPrimaryHand(hand.hands);
+    if (!primary) {
+      blind.cal.stable = 0; blind.cal.samples = []; blind.cal.lastSig = null;
+      return;
+    }
+    const p = primary.pts[8];
+    const sig = { x: p.x, y: p.y };
+    let move = 999;
+    if (blind.cal.lastSig) move = Math.hypot(sig.x - blind.cal.lastSig.x, sig.y - blind.cal.lastSig.y);
+    blind.cal.lastSig = sig;
+    blind.cal.samples.push(sig);
+    if (blind.cal.samples.length > 22) blind.cal.samples.shift();
+    if (move < 1.4) blind.cal.stable += dt; else blind.cal.stable = 0;
+    const bar = $('pan-progress');
+    if (bar) bar.style.width = Math.round(clamp(blind.cal.stable / CAL_STABLE_MS, 0, 1) * 100) + '%';
+    setText($('pan-live'), blindCalPrompt() + ' · ' + Math.round(clamp(blind.cal.stable / CAL_STABLE_MS, 0, 1) * 100) + ' %');
+    if (blind.cal.stable < CAL_STABLE_MS) return;
+    blind.cal.corners.push({
+      x: median(blind.cal.samples.map((s) => s.x)),
+      y: median(blind.cal.samples.map((s) => s.y))
+    });
+    blind.cal.step++;
+    blind.cal.stable = 0; blind.cal.samples = []; blind.cal.lastSig = null;
+    if (bar) bar.style.width = '0%';
+    if (blind.cal.step >= 4) finishDigitalCal();
+    else updateBlindUI(false);
+  }
+  function polygonArea(pts) {
+    let a = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[(i + 1) % pts.length];
+      a += p.x * q.y - q.x * p.y;
+    }
+    return Math.abs(a) / 2;
+  }
+  function finishDigitalCal() {
+    const c = blind.cal.corners;
+    const area = polygonArea(c);
+    if (area < (stageW * stageH) * 0.012) {
+      blind.cal.active = false;
+      setText($('pan-live'), 'Calibración demasiado pequeña · repite las cuatro esquinas del teclado');
+      addEvent('error', 'Calibración táctil descartada', 'el área de las cuatro esquinas es demasiado pequeña');
+      updateBlindUI(true);
+      return;
+    }
+    const H = computeHomography(c, [{ x: 0, y: 0 }, { x: COLS, y: 0 }, { x: COLS, y: ROWS }, { x: 0, y: ROWS }]);
+    state.blind.pantalla = { layout: state.selected.panLayout, H, corners: c, area, sw: stageW, sh: stageH, ts: Date.now() };
+    blind.cal.active = false;
+    saveBlindStore();
+    resetBlindTracks();
+    addEvent('calibracion', 'Calibración táctil lista',
+      '4 esquinas · área ' + Math.round(area) + ' px² · teclado ' + layoutLabel('panLayout'));
+    setText($('pan-live'), 'Calibrado · toca tu pantalla; cada toque se convierte en la tecla de esa zona.');
+    updateBlindUI(true);
+    toast('Calibración táctil lista');
+  }
+
+  /* ---------- detector de pulsaciones ---------- */
+  function sensFor(kind) { return kind === 'fisico' ? state.selected.fisSens : state.selected.panSens; }
+  function updateTapTracks(now) {
+    const kind = state.mode;
+    if (kind !== 'fisico' && kind !== 'pantalla') return;
+    if (!activeFit(kind)) { blind.tracks.clear(); return; }
+    const sens = sensFor(kind) / 100;
+    const seen = new Set();
+    for (const h of hand.hands) {
+      const role = h.role || 'mano';
+      const th = clamp(h.scale * sens, 3.5, 46);
+      for (let fi = 0; fi < FINGER_TIPS.length; fi++) {
+        const idx = FINGER_TIPS[fi];
+        const key = role + ':' + idx;
+        seen.add(key);
+        const p = h.pts[idx];
+        const s = pressSignal(h, idx);
+        let tr = blind.tracks.get(key);
+        if (!tr) {
+          tr = { base: s, prev: s, state: 'idle', peak: null, tDown: 0, downX: 0, downY: 0, last: 0, role, idx };
+          blind.tracks.set(key, tr);
+        }
+        tr.role = role;
+        if (tr.state === 'idle') {
+          if (s - tr.base > th && s >= tr.prev) {
+            tr.state = 'down'; tr.tDown = now;
+            tr.downX = p.x; tr.downY = p.y;
+            tr.peak = { s, x: p.x, y: p.y, t: now };
+          } else {
+            // Subir la mano (la yema queda por encima de la línea base) no es una
+            // pulsación: la base se recoloca rápido. Bajar sí se adapta despacio.
+            tr.base += (s - tr.base) * (s < tr.base ? 0.3 : 0.05);
+          }
+        } else if (tr.state === 'down') {
+          if (s > tr.peak.s) tr.peak = { s, x: p.x, y: p.y, t: now };
+          if (s - tr.base < th * 0.42) {
+            const dur = now - tr.tDown;
+            const dx = tr.peak.x - tr.downX;
+            if (dur >= 45 && dur <= 720 && Math.abs(dx) < h.scale * 1.7) {
+              blindTap(kind, h, fi, tr, dur, th);
+            }
+            tr.state = 'refractory'; tr.last = now;
+            tr.base = tr.peak.s - th * 0.85;
+          } else if (now - tr.tDown > 800) {
+            tr.state = 'refractory'; tr.last = now;
+            tr.base = s - th * 0.5;
+          }
+        } else if (tr.state === 'refractory') {
+          tr.base += (s - tr.base) * 0.14;
+          if (now - tr.last > 170 && Math.abs(s - tr.base) < th * 0.55) tr.state = 'idle';
+        }
+        tr.prev = s;
+      }
+    }
+    for (const k of Array.from(blind.tracks.keys())) if (!seen.has(k)) blind.tracks.delete(k);
+  }
+  function pressDepth() {
+    let best = null;
+    for (const tr of blind.tracks.values()) {
+      if (!tr.peak && tr.state !== 'down') continue;
+      const d = (tr.peak ? tr.peak.s : 0) - tr.base;
+      if (!best || d > best.d) best = { d, x: tr.peak ? tr.peak.x : 0, y: tr.peak ? tr.peak.y : 0, tr };
+    }
+    return best;
+  }
+  function blindTap(kind, h, fi, tr, dur, th) {
+    const peak = tr.peak;
+    // La tecla es la que había bajo la yema al empezar el descenso; se pesa más
+    // el inicio que el fondo para no caer en la fila siguiente.
+    const x = tr.downX * 0.7 + peak.x * 0.3;
+    const y = tr.downY * 0.7 + peak.y * 0.3;
+    const info = blindTypeAt(kind, x, y, {
+      finger: fi, role: h.role, dur, depth: th, motion: true, at: peak.t,
+      from: { x: tr.downX, y: tr.downY }, peak: { x: peak.x, y: peak.y }
+    });
+    if (!info) return;
+    state.stats.taps++;
+    blind.flashTip = { x, y, t: performance.now(), role: h.role, finger: fi };
+    renderStats();
+  }
+  function blindTypeAt(kind, x, y, meta) {
+    const fit = activeFit(kind);
+    if (!fit) {
+      if (kind === 'fisico') setText($('fis-live'), 'Sin calibrar · pulsa «Calibrar a ciegas» y apoya los dedos en las tres filas.');
+      else setText($('pan-live'), 'Sin calibrar · toca «Calibrar pantalla» y marca las cuatro esquinas.');
+      return null;
+    }
+    if (meta && meta.at && blind.lastTap && meta.at - blind.lastTap.t < 140) return null;
+    const g = kind === 'fisico'
+      ? applyAffine(fit.affine, x, y)
+      : (() => { const q = applyH(fit.H, x, y); return { u: q.x, v: q.y }; })();
+    if (!g || g.u < -0.4 || g.u > COLS + 0.4 || g.v < -0.4 || g.v > ROWS + 0.4) {
+      if (kind === 'fisico') setText($('fis-live'), 'Pulsación fuera de la zona calibrada · recoloca las manos o repite la calibración.');
+      return null;
+    }
+    const layout = state.layouts[kind === 'fisico' ? state.selected.fisLayout : state.selected.panLayout];
+    const residual = fit.residual || 0;
+    const sigma = clamp(0.48 + residual / Math.max(1, stageW) * 8, 0.45, 0.95);
+    const cands = keyCandidates(layout, g.u, g.v, sigma);
+    if (!cands.length || cands[0].d > 1.15) {
+      if (kind === 'fisico') setText($('fis-live'), 'La yema quedó entre teclas · toca más cerca del centro o recalibra.');
+      return null;
+    }
+    const keyName = (k) => (k.kind === 'char' ? k.lower : k.kind === 'space' ? ' ' : k.label);
+    const quality = clamp(1 - residual / 26, 0.62, 1);
+    const top = cands[0];
+    const rest = cands.slice(1, 4);
+    let conf, alts;
+    if (top.inside) {
+      // Si el punto cae dentro de una tecla, esa tecla gana; la confianza mide
+      // cuánto se aleja del borde, que es lo que realmente puede fallar.
+      const depth = clamp(top.margin / (1.15 * sigma), 0, 1);
+      conf = clamp((0.52 + 0.46 * depth) * quality, 0.1, 0.98);
+      const wsum = rest.reduce((acc, c) => acc + c.s, 0) || 1;
+      alts = rest.map((c) => ({ char: keyName(c.key), p: clamp((1 - conf) * c.s / wsum, 0.01, 0.9) }));
+    } else {
+      const wsum = cands.reduce((acc, c) => acc + c.s, 0) || 1;
+      conf = clamp((top.s / wsum) * quality, 0.08, 0.9);
+      const restSum = (wsum - top.s) || 1;
+      alts = rest.map((c) => ({ char: keyName(c.key), p: clamp((1 - conf) * c.s / restSum, 0.01, 0.9) }));
+    }
+    const key = top.key;
+    const shift = kind === 'fisico' ? phys.shift : virtualShift;
+    const label = key.kind === 'char' ? (shift ? key.upper : key.lower) : key.kind === 'space' ? 'espacio' : key.label;
+    const finger = meta && typeof meta.finger === 'number' ? fingerName(meta.finger) : 'dedo';
+    const handTxt = meta && meta.role === 'right' ? 'mano derecha' : meta && meta.role === 'left' ? 'mano izquierda' : 'mano';
+    const method = kind === 'fisico'
+      ? 'Físico ' + layout.label + ' · yema del ' + finger + ' (' + handTxt + ') · a ciegas' + (meta && meta.audio ? ' + clic' : '')
+      : 'Pantalla ' + layout.label + ' · toque del ' + finger + ' · a ciegas';
+    const reason = 'La yema descendió ' + (meta && meta.dur ? Math.round(meta.dur) + ' ms' : 'brevemente') +
+      ' y el punto de la pulsación cayó en (' + fmtNum(g.u, 2) + ', ' + fmtNum(g.v, 2) + ') de la rejilla 15×5.' +
+      ' Tecla más probable: «' + label + '»' +
+      (top.inside ? ' con ' + fmtNum(top.margin, 2) + ' u de margen dentro de la tecla.' : ' a ' + fmtNum(top.d, 2) + ' u del borde de la tecla.') +
+      ' Confianza ' + pct(conf) + '; alternativas: ' + altText(alts) + '.' +
+      ' Calibración de ' + (kind === 'fisico' ? '3 poses' : '4 esquinas') +
+      (residual ? ' con error medio ' + fmtNum(residual, 1) + ' px' : '') + '.' +
+      (meta && meta.audio ? ' Se confirmó con un clic de audio.' : ' Solo movimiento.');
+    blind.lastTap = { kind, u: g.u, v: g.v, keyId: key.id, t: meta && meta.at ? meta.at : performance.now(), p: conf, finger, role: meta && meta.role };
+    typeKey(key, {
+      mode: kind, source: 'mano', method, layoutLabel: layout.label,
+      conf, alts, reason, finger: meta && meta.finger, role: meta && meta.role,
+      grid: g, audio: !!(meta && meta.audio)
+    });
+    if (kind === 'fisico') {
+      setText($('fis-live'), 'Última tecla «' + label + '» · ' + pct(conf) + ' · ' + finger + ' · ' +
+        (shift ? 'Mayús activa · ' : '') + 'sigue tecleando.');
+    } else {
+      setText($('pan-live'), 'Última tecla «' + label + '» · ' + pct(conf) + ' · ' + finger + ' · sigue tocando.');
+    }
+    return { key, g, conf };
+  }
+  function blindOnFrame(now) {
+    if (blind.cal.active) {
+      const dt = blind.cal.lastT ? clamp(now - blind.cal.lastT, 0, 120) : 16;
+      blind.cal.lastT = now;
+      if (blind.cal.kind === 'fisico') calibratePhysical(now, dt);
+      else calibrateDigital(now, dt);
+      return;
+    }
+    if (state.mode !== 'fisico' && state.mode !== 'pantalla') return;
+    updateTapTracks(now);
+    if (now - blind.liveT > 180) {
+      blind.liveT = now;
+      const f = activeFit(state.mode);
+      if (state.mode === 'fisico' && f && !blind.lastTap) {
+        setText($('fis-live'), 'Calibrado · teclea normal; sigo las cinco yemas de cada mano.');
+      }
+    }
+  }
+
+  /* ---------- dibujo de zonas y yemas (solo si se pide) ---------- */
+  const MONO_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
+  function drawBlindZones(ctx, now) {
+    const kind = state.mode;
+    const show = (kind === 'fisico' && state.selected.fisZones) || (kind === 'pantalla' && state.selected.panKeys);
+    if (!show) return;
+    const fit = activeFit(kind);
+    if (!fit) return;
+    const layout = state.layouts[kind === 'fisico' ? state.selected.fisLayout : state.selected.panLayout];
+    const inv = kind === 'fisico' ? invertAffine(fit.affine) : invert3(fit.H);
+    if (!inv) return;
+    const map = kind === 'fisico'
+      ? (u, v) => applyAffine(inv, u, v)
+      : (u, v) => { const p = applyH(inv, u, v); return { u: p.x, v: p.y }; };
+    const flashId = blind.lastTap && now - blind.lastTap.t < 260 ? blind.lastTap.keyId : null;
     ctx.save();
-    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(143,214,194,.78)';
-    for (const [a, b] of HAND_LINKS) {
-      ctx.beginPath(); ctx.moveTo(pts[a].x, pts[a].y); ctx.lineTo(pts[b].x, pts[b].y); ctx.stroke();
+    ctx.lineWidth = 1;
+    for (const row of layout.rows) {
+      for (const k of row) {
+        const c0 = map(k.x, k.row), c1 = map(k.x + k.w, k.row), c2 = map(k.x + k.w, k.row + 1), c3 = map(k.x, k.row + 1);
+        ctx.beginPath();
+        ctx.moveTo(c0.u, c0.v); ctx.lineTo(c1.u, c1.v); ctx.lineTo(c2.u, c2.v); ctx.lineTo(c3.u, c3.v); ctx.closePath();
+        const on = k.id === flashId;
+        ctx.fillStyle = on ? 'rgba(255,200,0,.42)' : 'rgba(8,8,8,.16)';
+        ctx.fill();
+        ctx.strokeStyle = on ? 'rgba(255,240,180,.98)' : 'rgba(255,200,0,.34)';
+        ctx.stroke();
+        const cx = (c0.u + c1.u + c2.u + c3.u) / 4, cy = (c0.v + c1.v + c2.v + c3.v) / 4;
+        if (Math.hypot(c1.u - c0.u, c1.v - c0.v) > 17) {
+          ctx.font = '700 9px ' + MONO_FONT;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = on ? '#fff6c9' : 'rgba(255,200,0,.7)';
+          ctx.fillText(k.kind === 'space' ? '␣' : (k.kind === 'char' ? k.lower : '·'), cx, cy);
+        }
+      }
     }
-    ctx.fillStyle = 'rgba(255,200,0,.85)';
-    for (const p of pts) { ctx.beginPath(); ctx.arc(p.x, p.y, 2.4, 0, TAU); ctx.fill(); }
-    const tip = pts[8];
-    ctx.beginPath(); ctx.arc(tip.x, tip.y, hand.pinch ? 12 : 8, 0, TAU);
-    ctx.lineWidth = hand.pinch ? 3 : 2;
-    ctx.strokeStyle = hand.pinch ? '#ffc800' : 'rgba(255,200,0,.72)';
-    ctx.stroke();
-    if (hand.pinch) {
-      ctx.fillStyle = 'rgba(255,200,0,.22)'; ctx.fill();
-      ctx.beginPath(); ctx.moveTo(pts[4].x, pts[4].y); ctx.lineTo(pts[8].x, pts[8].y);
-      ctx.strokeStyle = '#ffc800'; ctx.lineWidth = 1.5; ctx.stroke();
-    }
+    ctx.restore();
+  }
+  function drawTapFlash(ctx, now) {
+    if (!blind.flashTip || now - blind.flashTip.t > 280) return;
+    const age = (now - blind.flashTip.t) / 280;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(blind.flashTip.x, blind.flashTip.y, 10 + age * 22, 0, TAU);
+    ctx.strokeStyle = 'rgba(255,200,0,' + (1 - age) * 0.9 + ')';
+    ctx.lineWidth = 2.5; ctx.stroke();
     ctx.restore();
   }
 
   /* ---------- homografía de 4 esquinas y calibración ---------- */
-  const cal = {
-    corners: [{ x: 0.07, y: 0.36 }, { x: 0.93, y: 0.36 }, { x: 0.93, y: 0.95 }, { x: 0.07, y: 0.95 }],
-    drag: -1, cache: null
-  };
   function solveLinear(A, b) {
     const n = b.length;
     for (let c = 0; c < n; c++) {
@@ -1096,96 +1750,6 @@
     ];
     return inv;
   }
-  function currentHomography() {
-    const key = (stageW / Math.max(1, stageH)).toFixed(3) + '|' + cal.corners.map((c) => c.x.toFixed(4) + ',' + c.y.toFixed(4)).join(';');
-    if (cal.cache && cal.cache.key === key) return cal.cache;
-    const dst = cal.corners.map((c) => ({ x: c.x * stageW, y: c.y * stageH }));
-    const fwd = computeHomography(
-      [{ x: 0, y: 0 }, { x: COLS, y: 0 }, { x: COLS, y: ROWS }, { x: 0, y: ROWS }], dst);
-    cal.cache = { key, fwd, inv: invert3(fwd) };
-    return cal.cache;
-  }
-  function gridFromStage(x, y) {
-    const inv = currentHomography().inv;
-    const w = inv[6] * x + inv[7] * y + inv[8];
-    if (Math.abs(w) < 1e-9) return null;
-    const gx = (inv[0] * x + inv[1] * y + inv[2]) / w;
-    const gy = (inv[3] * x + inv[4] * y + inv[5]) / w;
-    if (gx < 0 || gy < 0 || gx >= COLS || gy >= ROWS) return null;
-    return { gx, gy, row: Math.floor(gy), col: Math.floor(gx) };
-  }
-  function keyAtGrid(layout, g) {
-    if (!g) return null;
-    const row = layout.rows[g.row]; if (!row) return null;
-    for (const k of row) if (g.gx >= k.x && g.gx < k.x + k.w) return k;
-    return null;
-  }
-  function calStatusText() {
-    if (cal.drag >= 0) return 'Moviendo vértice ' + (cal.drag + 1) + ' · rejilla 15×5 · ' + layoutLabel('fisLayout');
-    const p0 = cal.corners[0], p2 = cal.corners[2];
-    return 'Calibración ' + layoutLabel('fisLayout') + ' · vértices (' + Math.round(p0.x * 100) + ',' + Math.round(p0.y * 100) + ') → (' + Math.round(p2.x * 100) + ',' + Math.round(p2.y * 100) + ') · arrastra 1–4';
-  }
-  function updateCalUI() {
-    for (let i = 0; i < 4; i++) {
-      const btn = $('cal-h' + i);
-      if (btn) { btn.style.left = (cal.corners[i].x * 100) + '%'; btn.style.top = (cal.corners[i].y * 100) + '%'; }
-    }
-    setText($('cal-status'), calStatusText());
-    cal.cache = null; // la caché también se invalida por la clave, pero así se recalcula seguro
-  }
-  function initCalibration() {
-    for (let i = 0; i < 4; i++) {
-      const btn = $('cal-h' + i);
-      if (!btn) continue;
-      btn.addEventListener('pointerdown', (e) => {
-        if (state.mode !== 'fisico') return;
-        e.preventDefault();
-        cal.drag = i; btn.classList.add('dragging');
-        try { btn.setPointerCapture(e.pointerId); } catch (err) { /* sin captura */ }
-        updateCalUI();
-      });
-      btn.addEventListener('pointermove', (e) => {
-        if (cal.drag !== i) return;
-        const r = stage.getBoundingClientRect();
-        if (!r.width || !r.height) return;
-        cal.corners[i].x = clamp((e.clientX - r.left) / r.width, 0.01, 0.99);
-        cal.corners[i].y = clamp((e.clientY - r.top) / r.height, 0.01, 0.99);
-        updateCalUI();
-      });
-      const end = () => {
-        if (cal.drag !== i) return;
-        cal.drag = -1; btn.classList.remove('dragging');
-        updateCalUI();
-        const p = cal.corners[i];
-        addEvent('calibracion', 'Vértice ' + (i + 1) + ' movido', 'nueva posición ' +
-          Math.round(p.x * 100) + ' %, ' + Math.round(p.y * 100) + ' % del escenario · la rejilla se recoloca');
-      };
-      btn.addEventListener('pointerup', end);
-      btn.addEventListener('pointercancel', end);
-      btn.addEventListener('keydown', (e) => {
-        if (state.mode !== 'fisico') return;
-        const step = e.shiftKey ? 0.05 : 0.01; let moved = true;
-        if (e.key === 'ArrowLeft') cal.corners[i].x = clamp(cal.corners[i].x - step, 0.01, 0.99);
-        else if (e.key === 'ArrowRight') cal.corners[i].x = clamp(cal.corners[i].x + step, 0.01, 0.99);
-        else if (e.key === 'ArrowUp') cal.corners[i].y = clamp(cal.corners[i].y - step, 0.01, 0.99);
-        else if (e.key === 'ArrowDown') cal.corners[i].y = clamp(cal.corners[i].y + step, 0.01, 0.99);
-        else moved = false;
-        if (moved) {
-          e.preventDefault(); updateCalUI();
-          const p = cal.corners[i];
-          addEvent('calibracion', 'Vértice ' + (i + 1) + ' ajustado con teclado', 'posición ' +
-            Math.round(p.x * 100) + ' %, ' + Math.round(p.y * 100) + ' %');
-        }
-      });
-    }
-    updateCalUI();
-  }
-  function resetCalibration() {
-    cal.corners = [{ x: 0.07, y: 0.36 }, { x: 0.93, y: 0.36 }, { x: 0.93, y: 0.95 }, { x: 0.07, y: 0.95 }];
-    updateCalUI();
-    addEvent('calibracion', 'Esquinas reiniciadas', 'rejilla por defecto sobre la zona baja del video; arrastra 1–4 si no encaja');
-  }
-
   /* ---------- estado del teclado físico ---------- */
   const phys = {
     shift: false, hoverKey: null, hoverSource: null, dwellKey: null, dwellAcc: 0,
@@ -1196,74 +1760,9 @@
     phys.dwellKey = null; phys.dwellAcc = 0; phys.lockKey = null;
     phys.flash = null; phys.pointer = null; phys.input = null;
     const fp = $('fis-progress'); if (fp) fp.style.width = '0%';
-    setText($('fis-live'), 'Apunta con el índice o el puntero y mantén sobre una tecla.');
-    setText($('cal-status'), calStatusText());
+    setText($('fis-live'), 'La cámara solo necesita ver tus manos.');
+    setText($('cal-status'), blindCalPrompt());
   }
-  function currentPhysInput() {
-    const now = performance.now();
-    if (hand.tip && now - hand.tip.t < 280) return { x: hand.tip.x, y: hand.tip.y, src: 'mano' };
-    if (phys.pointer && now - phys.pointer.t < 520) return { x: phys.pointer.x, y: phys.pointer.y, src: 'puntero' };
-    return null;
-  }
-  function physMethod(trigger, src) {
-    const layout = state.layouts[state.selected.fisLayout];
-    return 'Físico ' + layout.label + ' · ' + trigger + ' (' + (src === 'mano' ? 'yema' : 'puntero') + ')';
-  }
-  function updatePhys(dt, now) {
-    if (state.mode !== 'fisico') return;
-    const inp = currentPhysInput();
-    phys.input = inp;
-    const layout = state.layouts[state.selected.fisLayout];
-    let key = null;
-    if (inp) {
-      const g = gridFromStage(inp.x, inp.y);
-      key = g ? keyAtGrid(layout, g) : null;
-    }
-    phys.hoverKey = key; phys.hoverSource = inp ? inp.src : null;
-    const soundOff = state.selected.fisSound === 'off';
-    if (!key) {
-      phys.dwellAcc = 0; phys.dwellKey = null; phys.lockKey = null;
-    } else {
-      if (key.id !== phys.dwellKey) {
-        phys.dwellKey = key.id; phys.dwellAcc = 0;
-        if (phys.lockKey !== key.id) phys.lockKey = null;
-      }
-      if (soundOff && phys.lockKey !== key.id) {
-        phys.dwellAcc += dt;
-        if (phys.dwellAcc >= state.selected.fisDwell) {
-          phys.lockKey = key.id; phys.dwellAcc = 0;
-          typeKey(key, {
-            mode: 'fisico', source: inp && inp.src === 'mano' ? 'yema' : 'puntero',
-            method: physMethod('permanencia ' + state.selected.fisDwell + ' ms', inp ? inp.src : 'puntero'),
-            layoutLabel: layout.label
-          });
-          phys.flash = { id: key.id, t: performance.now() };
-        }
-      } else if (!soundOff) {
-        phys.dwellAcc = 0;
-      }
-    }
-    const p = key && soundOff && phys.lockKey !== key.id ? clamp(phys.dwellAcc / state.selected.fisDwell, 0, 1) : 0;
-    const fp = $('fis-progress'); if (fp) fp.style.width = Math.round(p * 100) + '%';
-    if (now - phys.lastLiveT > 150) {
-      phys.lastLiveT = now;
-      let text;
-      if (key) {
-        const soundTxt = soundOff
-          ? (phys.lockKey === key.id ? 'ya pulsada; sal y vuelve a entrar para repetir' : 'permanencia ' + pct(p))
-          : 'esperando clic de sonido';
-        text = 'Sobre «' + (key.kind === 'space' ? 'espacio' : overlayKeyLabel(key)) + '» · fila ' + (key.row + 1) +
-          ' col ' + (Math.floor(key.x) + 1) + (key.w > 1 ? '–' + (key.x + key.w) : '') + ' · ' +
-          (inp && inp.src === 'mano' ? 'yema' : 'puntero') + ' · ' + soundTxt;
-      } else if (inp) {
-        text = 'Fuera de la rejilla calibrada · ajusta los vértices 1–4 en las esquinas del teclado.';
-      } else {
-        text = 'Apunta con el índice o el puntero y ' + (soundOff ? 'mantén sobre una tecla.' : 'haz clic sobre una tecla.');
-      }
-      setText($('fis-live'), text);
-    }
-  }
-
   /* ---------- audio: detección de clics por transitorios RMS ---------- */
   const audio = {
     mult: 3.2, ctx: null, analyser: null, worklet: null, gain: null, usingWorklet: false,
@@ -1287,7 +1786,7 @@
     audio.node = null; audio.stream = null; audio.buf = null;
     audio.source = 'off'; audio.level = 0; audio.lastLevel = 0; audio.threshold = 0;
     updateAudioMeters();
-    setText($('sound-status'), 'Audio inactivo · permanencia');
+    setText($('sound-status'), 'Audio inactivo · el movimiento de los dedos basta');
   }
   async function setAudioSource(kind) {
     stopAudio();
@@ -1379,24 +1878,43 @@
     const now = performance.now();
     audio.lastClickT = now;
     state.stats.clicks++;
-    const key = phys.hoverKey;
-    if (key) {
+    if (state.mode !== 'fisico' || !activeFit('fisico')) {
+      state.stats.clicksSkipped++;
+      addEvent('aviso', 'Clic sin teclado calibrado', 'el audio solo confirma pulsaciones cuando el teclado físico está calibrado · clic #' + state.stats.clicks);
+      renderStats();
+      return;
+    }
+    let best = null;
+    for (const h of hand.hands) {
+      for (let fi = 0; fi < FINGER_TIPS.length; fi++) {
+        const idx = FINGER_TIPS[fi];
+        const tr = blind.tracks.get((h.role || 'mano') + ':' + idx);
+        if (!tr) continue;
+        const d = pressSignal(h, idx) - tr.base;
+        if (!best || d > best.d) best = { d, x: h.pts[idx].x, y: h.pts[idx].y, fi, role: h.role };
+      }
+    }
+    if (!best && hand.hands.length) {
+      const h = hand.hands[0];
+      best = { d: 0, x: h.pts[8].x, y: h.pts[8].y, fi: 1, role: h.role };
+    }
+    if (!best) {
+      state.stats.clicksSkipped++;
+      addEvent('aviso', 'Clic sin mano', 'no hay yemas visibles para asignar el clic · nivel ' + fmtNum(audio.level, 3));
+      renderStats();
+      return;
+    }
+    const info = blindTypeAt('fisico', best.x, best.y, {
+      finger: best.fi, role: best.role, audio: true, at: now
+    });
+    if (info) {
       state.stats.clicksUsed++;
-      phys.flash = { id: key.id, t: now };
-      const layout = state.layouts[state.selected.fisLayout];
-      typeKey(key, {
-        mode: 'fisico', source: audio.source === 'mic' ? 'sonido' : 'audio',
-        method: physMethod('clic ' + (audio.source === 'mic' ? 'de micrófono' : 'del audio del video'), phys.hoverSource || 'puntero'),
-        layoutLabel: layout.label
-      });
-      addEvent('audio', 'Clic → tecla «' + (key.kind === 'space' ? 'espacio' : overlayKeyLabel(key)) + '»',
+      addEvent('audio', 'Clic → tecla «' + (info.key.kind === 'space' ? 'espacio' : overlayKeyLabel(info.key)) + '»',
         'nivel ' + fmtNum(audio.level, 3) + ' · umbral ' + fmtNum(audio.threshold, 3) +
         ' · ruido ' + fmtNum(audio.floor, 3) + ' · clic #' + state.stats.clicks + ' · ' +
         (audio.source === 'mic' ? 'micrófono' : 'audio del video'));
     } else {
       state.stats.clicksSkipped++;
-      addEvent('aviso', 'Clic sin tecla', 'no había mano ni puntero sobre la rejilla calibrada · nivel ' +
-        fmtNum(audio.level, 3) + ' · umbral ' + fmtNum(audio.threshold, 3) + ' · clic #' + state.stats.clicks);
     }
     renderStats();
   }
@@ -1438,138 +1956,58 @@
   function typeKey(key, opts) {
     if (!key) return;
     const method = opts.method || 'teclado';
+    const conf = typeof opts.conf === 'number' ? opts.conf : 1;
+    const alts = opts.alts || [];
+    const why = opts.reason || '';
+    if (why) state.lastWhy = why;
     if (key.kind === 'shift') {
       let on;
       if (opts.mode === 'fisico') { phys.shift = !phys.shift; on = phys.shift; }
       else { virtualShift = !virtualShift; on = virtualShift; updateVirtualLabels(); }
-      addEvent('tecla', 'Mayús ' + (on ? 'activada' : 'desactivada'), method + ' · ' + (opts.mode === 'fisico' ? 'layout físico' : 'teclado en pantalla'));
+      addEvent('tecla', 'Mayús ' + (on ? 'activada' : 'desactivada'), method + ' · ' + (opts.mode === 'fisico' ? 'layout físico' : 'teclado de referencia'));
       return;
     }
     if (key.kind === 'backspace') {
       const removed = deleteLastChar();
       addEvent('tecla', removed == null ? 'Borrar sin efecto' : 'Borrar «' + visChar(removed) + '»', method);
       refresh();
-      if (opts.mode === 'pantalla') pulseKey(key);
       return;
     }
     if (key.kind === 'enter') {
-      addChar('\n', { kind: 'especial', method, conf: 1, source: opts.source || 'tecla', reason: 'Tecla Enter · ' + method });
-      addEvent('tecla', 'Enter', method);
+      addChar('\n', {
+        kind: 'especial', method, conf, alts, source: opts.source || 'tecla',
+        reason: why || ('Tecla Enter · ' + method + '.')
+      });
+      addEvent('tecla', 'Enter', method + ' · confianza ' + pct(conf));
       if (opts.mode === 'fisico' && phys.shift) phys.shift = false;
       if (opts.mode === 'pantalla' && virtualShift) { virtualShift = false; updateVirtualLabels(); }
-      if (opts.mode === 'pantalla') pulseKey(key);
       return;
     }
     if (key.kind === 'space') {
-      addChar(' ', { kind: 'espacio', method, conf: 1, source: opts.source || 'tecla', reason: 'Barra espaciadora · ' + method });
-      addEvent('tecla', 'Espacio', method);
-      if (opts.mode === 'pantalla') pulseKey(key);
+      addChar(' ', {
+        kind: 'espacio', method, conf, alts, source: opts.source || 'tecla',
+        reason: why || ('Barra espaciadora · ' + method + '.')
+      });
+      addEvent('tecla', 'Espacio', method + ' · confianza ' + pct(conf));
       return;
     }
     if (key.kind === 'char') {
       const shift = opts.mode === 'fisico' ? phys.shift : virtualShift;
       const ch = keyOut(key, shift) || key.lower;
       addChar(ch, {
-        kind: 'tecla', method, conf: 1, source: opts.source || 'tecla',
-        reason: 'Tecla «' + (shift ? key.upper : key.lower) + '» del layout ' + (opts.layoutLabel || layoutLabel(opts.mode === 'fisico' ? 'fisLayout' : 'panLayout')) +
-          ' · ' + method + '. La certeza del carácter depende de la calibración/posición de la tecla.'
+        kind: 'tecla', method, conf, alts, source: opts.source || 'tecla',
+        reason: why || ('Tecla «' + (shift ? key.upper : key.lower) + '» del layout ' +
+          (opts.layoutLabel || layoutLabel(opts.mode === 'fisico' ? 'fisLayout' : 'panLayout')) +
+          ' · ' + method + '. La certeza del carácter depende de la calibración y de la posición de la yema.')
       });
-      addEvent('tecla', 'Tecla «' + ch + '»', method + ' · confianza 100 % condicionada a la posición');
+      addEvent('tecla', 'Tecla «' + ch + '»', method + ' · confianza ' + pct(conf) +
+        (alts.length ? ' · alternativas: ' + altText(alts) : ''));
       if (shift && /[a-zñ]/.test(key.lower)) {
         if (opts.mode === 'fisico') phys.shift = false;
         else { virtualShift = false; updateVirtualLabels(); }
       }
-      if (opts.mode === 'pantalla') pulseKey(key);
       return;
     }
-  }
-
-  /* ---------- dibujo de la rejilla física sobre el video ---------- */
-  const MONO_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
-  const gridCache = { key: '', canvas: null };
-  function physicalGridBase(layout) {
-    const sig = stageW.toFixed(1) + 'x' + stageH.toFixed(1) + '|' + overlayDpr + '|' + layout.id + '|' +
-      (phys.shift ? 'S' : 's') + '|' + cal.corners.map((c) => c.x.toFixed(4) + ',' + c.y.toFixed(4)).join(';');
-    if (gridCache.key === sig && gridCache.canvas) return gridCache.canvas;
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(stageW * overlayDpr));
-    c.height = Math.max(1, Math.round(stageH * overlayDpr));
-    const g = c.getContext('2d');
-    g.setTransform(overlayDpr, 0, 0, overlayDpr, 0, 0);
-    const H = currentHomography().fwd;
-    for (let r = 0; r < layout.rows.length; r++) {
-      for (const k of layout.rows[r]) {
-        const c0 = applyH(H, k.x, r), c1 = applyH(H, k.x + k.w, r), c2 = applyH(H, k.x + k.w, r + 1), c3 = applyH(H, k.x, r + 1);
-        g.beginPath();
-        g.moveTo(c0.x, c0.y); g.lineTo(c1.x, c1.y); g.lineTo(c2.x, c2.y); g.lineTo(c3.x, c3.y); g.closePath();
-        g.fillStyle = 'rgba(8,8,8,.22)'; g.fill();
-        g.strokeStyle = 'rgba(255,200,0,.5)'; g.lineWidth = 1; g.stroke();
-        const cx = (c0.x + c1.x + c2.x + c3.x) / 4, cy = (c0.y + c1.y + c2.y + c3.y) / 4;
-        const wTop = Math.hypot(c1.x - c0.x, c1.y - c0.y);
-        const hLeft = Math.hypot(c3.x - c0.x, c3.y - c0.y);
-        const fs = clamp(Math.min(hLeft * 0.46, (wTop / Math.max(1, k.w)) * 0.5), 8, 24);
-        const label = k.kind === 'space' ? 'espacio' : physicalOverlayLabel(k);
-        g.font = '700 ' + fs.toFixed(1) + 'px ' + MONO_FONT;
-        g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)';
-        g.strokeText(label, cx, cy);
-        g.fillStyle = '#ffc800'; g.fillText(label, cx, cy);
-      }
-    }
-    const d = cal.corners.map((cc) => ({ x: cc.x * stageW, y: cc.y * stageH }));
-    g.beginPath(); g.moveTo(d[0].x, d[0].y); g.lineTo(d[1].x, d[1].y); g.lineTo(d[2].x, d[2].y); g.lineTo(d[3].x, d[3].y); g.closePath();
-    g.strokeStyle = 'rgba(255,200,0,.85)'; g.lineWidth = 1.5; g.stroke();
-    gridCache.key = sig; gridCache.canvas = c;
-    return c;
-  }
-  function drawPhysicalGrid(ctx, now) {
-    if (state.mode !== 'fisico' || !stageW || !stageH) return;
-    const layout = state.layouts[state.selected.fisLayout];
-    const base = physicalGridBase(layout);
-    ctx.save();
-    ctx.drawImage(base, 0, 0, stageW, stageH);
-    const H = currentHomography().fwd;
-    const hoverId = phys.hoverKey ? phys.hoverKey.id : null;
-    const flash = phys.flash && now - phys.flash.t < 170 ? phys.flash.id : null;
-    const mark = (key, fill) => {
-      if (!key) return;
-      const r = key.row;
-      const c0 = applyH(H, key.x, r), c1 = applyH(H, key.x + key.w, r), c2 = applyH(H, key.x + key.w, r + 1), c3 = applyH(H, key.x, r + 1);
-      ctx.beginPath();
-      ctx.moveTo(c0.x, c0.y); ctx.lineTo(c1.x, c1.y); ctx.lineTo(c2.x, c2.y); ctx.lineTo(c3.x, c3.y); ctx.closePath();
-      ctx.fillStyle = fill; ctx.fill();
-      ctx.strokeStyle = 'rgba(255,222,80,.98)'; ctx.lineWidth = 2; ctx.stroke();
-      const cx = (c0.x + c1.x + c2.x + c3.x) / 4, cy = (c0.y + c1.y + c2.y + c3.y) / 4;
-      const wTop = Math.hypot(c1.x - c0.x, c1.y - c0.y);
-      const hLeft = Math.hypot(c3.x - c0.x, c3.y - c0.y);
-      const fs = clamp(Math.min(hLeft * 0.46, (wTop / Math.max(1, key.w)) * 0.5), 8, 24);
-      const label = key.kind === 'space' ? 'espacio' : physicalOverlayLabel(key);
-      ctx.font = '700 ' + fs.toFixed(1) + 'px ' + MONO_FONT;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.85)';
-      ctx.strokeText(label, cx, cy);
-      ctx.fillStyle = '#fff6c9'; ctx.fillText(label, cx, cy);
-    };
-    if (flash) {
-      const kf = layout.byId[flash]; if (kf) mark(kf, 'rgba(255,200,0,.55)');
-    }
-    if (phys.hoverKey) mark(phys.hoverKey, 'rgba(255,200,0,.32)');
-    // indicador de entrada (yema o puntero) con progreso de permanencia
-    if (phys.input) {
-      const p = phys.hoverKey && state.selected.fisSound === 'off' && phys.lockKey !== phys.hoverKey.id
-        ? clamp(phys.dwellAcc / state.selected.fisDwell, 0, 1) : 0;
-      ctx.beginPath(); ctx.arc(phys.input.x, phys.input.y, 15, 0, TAU);
-      ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 4; ctx.stroke();
-      ctx.beginPath(); ctx.arc(phys.input.x, phys.input.y, 15, 0, TAU);
-      ctx.strokeStyle = 'rgba(255,200,0,.75)'; ctx.lineWidth = 2; ctx.stroke();
-      if (p > 0) {
-        ctx.beginPath(); ctx.arc(phys.input.x, phys.input.y, 15, -Math.PI / 2, -Math.PI / 2 + TAU * p);
-        ctx.strokeStyle = '#ffc800'; ctx.lineWidth = 4; ctx.stroke();
-      }
-      ctx.beginPath(); ctx.arc(phys.input.x, phys.input.y, 3.5, 0, TAU);
-      ctx.fillStyle = phys.hoverKey ? '#ffc800' : '#ff6b6b'; ctx.fill();
-    }
-    ctx.restore();
   }
 
   /* ============================================================
@@ -1642,75 +2080,8 @@
     }
     pan.hoverBtn = null; pan.dwellId = null; pan.dwellAcc = 0; pan.lockId = null;
     const pp = $('pan-progress'); if (pp) pp.style.width = '0%';
-    setText($('pan-live'), 'Sin mano sobre el teclado; toca las teclas o apunta con el dedo.');
+    setText($('pan-live'), 'La cámara no lee la pantalla: calibra sus cuatro esquinas y toca.');
     if (vkeysEl) vkeysEl.querySelectorAll('.vkey.hover').forEach((b) => { b.classList.remove('hover'); setDwellBar(b, 0); });
-  }
-  function vkeyAtStage(x, y) {
-    if (!vkeysEl || vkeysEl.hidden) return null;
-    const r = stage.getBoundingClientRect();
-    if (!r.width || !r.height) return null;
-    const cx = r.left + x, cy = r.top + y;
-    const btns = vkeysEl.querySelectorAll('.vkey');
-    for (const btn of btns) {
-      const b = btn.getBoundingClientRect();
-      if (b.width && cx >= b.left && cx <= b.right && cy >= b.top && cy <= b.bottom) return btn;
-    }
-    return null;
-  }
-  function updatePan(dt, now) {
-    if (state.mode !== 'pantalla') return;
-    const fresh = hand.tip && now - hand.tip.t < 280;
-    const btn = fresh ? vkeyAtStage(hand.tip.x, hand.tip.y) : null;
-    if (pan.hoverBtn && pan.hoverBtn !== btn) {
-      pan.hoverBtn.classList.remove('hover');
-      setDwellBar(pan.hoverBtn, 0);
-    }
-    pan.hoverBtn = btn || null;
-    if (!btn) {
-      pan.dwellId = null; pan.dwellAcc = 0; pan.lockId = null;
-      const pp = $('pan-progress'); if (pp) pp.style.width = '0%';
-      if (now - pan.lastLiveT > 180) {
-        pan.lastLiveT = now;
-        setText($('pan-live'), state.selected.panGesto === 'pinza'
-          ? 'Sin mano sobre las teclas; apunta con el índice y junta pulgar e índice para pulsar.'
-          : 'Sin mano sobre las teclas; mantén la yema sobre una tecla (permanencia) o toca con el dedo.');
-      }
-      return;
-    }
-    btn.classList.add('hover');
-    const id = btn.dataset.id;
-    const layout = state.layouts[state.selected.panLayout];
-    const key = layout.byId[id];
-    if (!key) return;
-    const dwellMode = state.selected.panGesto === 'dwell';
-    if (id !== pan.dwellId) {
-      pan.dwellId = id; pan.dwellAcc = 0;
-      if (pan.lockId !== id) pan.lockId = null;
-    }
-    let frac = 0;
-    if (dwellMode) {
-      if (pan.lockId !== id) {
-        pan.dwellAcc += dt;
-        frac = clamp(pan.dwellAcc / state.selected.panDwell, 0, 1);
-        if (frac >= 1) {
-          pan.lockId = id; pan.dwellAcc = 0; frac = 0;
-          typeKey(key, {
-            mode: 'pantalla', source: 'mano',
-            method: 'Pantalla ' + layout.label + ' · permanencia de la yema (' + state.selected.panDwell + ' ms)',
-            layoutLabel: layout.label
-          });
-        }
-      }
-    }
-    setDwellBar(btn, frac);
-    const pp = $('pan-progress'); if (pp) pp.style.width = Math.round(frac * 100) + '%';
-    if (now - pan.lastLiveT > 160) {
-      pan.lastLiveT = now;
-      const st = dwellMode
-        ? (pan.lockId === id ? 'pulsada; mueve la mano para repetir' : 'permanencia ' + Math.round(frac * 100) + ' %')
-        : 'pinza pulgar-índice para pulsar';
-      setText($('pan-live'), 'Sobre «' + virtualKeyLabel(key) + '» · ' + st + ' · fila ' + (key.row + 1));
-    }
   }
   function handleHandResult(now) {
     const tip = hand.tip;
@@ -1730,22 +2101,6 @@
     } else if (air.handDown) {
       air.handDown = false; air.handStroke = null;
     }
-    if (state.mode === 'pantalla' && state.selected.panGesto === 'pinza' && hand.pinch && !hand.prevPinch) {
-      const btn = vkeyAtStage(tip.x, tip.y);
-      if (btn) {
-        const layout = state.layouts[state.selected.panLayout];
-        const key = layout.byId[btn.dataset.id];
-        if (key) {
-          typeKey(key, {
-            mode: 'pantalla', source: 'mano',
-            method: 'Pantalla ' + layout.label + ' · pinza pulgar-índice',
-            layoutLabel: layout.label
-          });
-          btn.classList.remove('pulse'); void btn.offsetWidth; btn.classList.add('pulse');
-          setTimeout(() => btn.classList.remove('pulse'), 220);
-        }
-      }
-    }
   }
 
   /* ---------- dibujo sobre el escenario ---------- */
@@ -1755,8 +2110,6 @@
     overlayDpr = Math.min(2, window.devicePixelRatio || 1);
     overlay.width = Math.round(stageW * overlayDpr);
     overlay.height = Math.round(stageH * overlayDpr);
-    cal.cache = null;
-    updateCalUI();
   }
   function drawAirStrokes(ctx) {
     if (!air.strokes.length) return;
@@ -1791,16 +2144,11 @@
     octx.setTransform(overlayDpr, 0, 0, overlayDpr, 0, 0);
     octx.clearRect(0, 0, stageW, stageH);
     const handNeeded = !(state.mode === 'lapiz' && state.selected.lapizSub === 'papel');
-    if (state.sourceActive && hand.pts && handNeeded) drawHandSkeleton(octx, now);
-    if (state.mode === 'lapiz' && state.selected.lapizSub === 'aire') drawAirStrokes(octx);
-    if (state.mode === 'fisico') drawPhysicalGrid(octx, now);
-    if (state.mode === 'pantalla' && hand.tip && now - hand.tip.t < 280) {
-      octx.save();
-      octx.beginPath(); octx.arc(hand.tip.x, hand.tip.y, hand.pinch ? 13 : 9, 0, TAU);
-      octx.strokeStyle = hand.pinch ? '#ffc800' : 'rgba(255,200,0,.8)';
-      octx.lineWidth = hand.pinch ? 3 : 2; octx.stroke();
-      if (hand.pinch) { octx.fillStyle = 'rgba(255,200,0,.22)'; octx.fill(); }
-      octx.restore();
+    if (state.sourceActive && hand.hands.length && handNeeded) drawHandSkeleton(octx, now);
+    if (state.mode === 'lapiz' && state.selected.lapizSub === 'aire' && state.selected.airTrace) drawAirStrokes(octx);
+    if (state.mode === 'fisico' || state.mode === 'pantalla') {
+      drawBlindZones(octx, now);
+      drawTapFlash(octx, now);
     }
   }
 
@@ -1821,7 +2169,7 @@
     const oc = $('btn-ocr-capture'); if (oc) oc.disabled = !state.sourceActive;
     const st = $('source-state');
     if (st) {
-      if (!state.sourceActive) setText(st, 'Sin fuente · dibuja o apunta con el puntero, o toca el teclado');
+      if (!state.sourceActive) setText(st, 'Sin fuente · activa la cámara o sube un video para seguir tus manos');
       else if (state.sourceType === 'camera') {
         const m = state.sourceMeta || {};
         setText(st, 'Cámara en vivo · ' + (m.width || video.videoWidth || '?') + '×' + (m.height || video.videoHeight || '?') + (state.mirror ? ' · espejo' : ''));
@@ -1844,27 +2192,31 @@
     updateEngineState();
   }
   function modeName(mode) {
-    return mode === 'lapiz' ? 'Lápiz' : mode === 'fisico' ? 'Teclado físico' : 'Teclado en pantalla';
+    return mode === 'lapiz' ? 'Mano' : mode === 'fisico' ? 'Teclado físico' : 'Pantalla táctil';
   }
   function modeDesc(mode) {
-    if (mode === 'lapiz') return state.selected.lapizSub === 'aire' ? 'trazos en el aire con yema o puntero; CNN Trazo local' : 'OCR Tesseract.js local sobre video o imagen';
-    if (mode === 'fisico') return 'rejilla 15×5 sobre teclado calibrado; permanencia o clics de audio';
-    return 'QWERTY ' + layoutLabel('panLayout') + ' tocando las teclas, con permanencia o pinza de la mano';
+    if (mode === 'lapiz') return state.selected.lapizSub === 'aire' ? 'escritura en el aire con el índice; el trazo no se dibuja; CNN Trazo local' : 'OCR Tesseract.js local sobre video o imagen';
+    if (mode === 'fisico') return 'calibración de 3 poses y pulsaciones por yema; el teclado no necesita verse';
+    return 'calibración de 4 esquinas y toques; la pantalla no se lee';
   }
   function updateHud() {
     const el = $('hud'); if (!el) return;
     let t;
     if (!state.sourceActive) {
-      t = 'Sin fuente · ' + (state.mode === 'pantalla' ? 'teclado en pantalla activo' : state.mode === 'fisico' ? 'calibra 1–4 y usa la rejilla' : 'dibuja con el ratón, el dedo o la mano');
+      t = 'Sin fuente · ' + (state.mode === 'pantalla' ? 'calibra la pantalla y toca' : state.mode === 'fisico' ? 'calibra con 3 poses y teclea' : 'escribe en el aire con el índice');
     } else {
       const src = state.sourceType === 'camera' ? 'Cámara en vivo' : 'Video «' + state.sourceName + '»';
       let h;
       if (handState === 'error') h = 'manos no disponibles';
-      else if (hand.pts) h = 'mano detectada (' + (hand.pinch ? 'pinza' : hand.indexExt ? 'índice extendido' : 'relajada') + ')';
-      else if (handState === 'ready') h = 'buscando mano';
+      else if (hand.hands.length === 2) h = '2 manos';
+      else if (hand.hands.length === 1) h = '1 mano (' + (hand.indexExt ? 'índice extendido' : 'relajada') + ')';
+      else if (handState === 'ready') h = 'buscando manos';
       else if (handState === 'loading') h = 'cargando manos';
       else h = 'manos sin usar';
-      t = src + ' · ' + state.mode.toUpperCase() + (state.mode === 'lapiz' ? '/' + state.selected.lapizSub : '') + ' · ' + h;
+      const cal = state.mode === 'fisico'
+        ? (activeFit('fisico') ? ' · calibrado' : ' · sin calibrar')
+        : state.mode === 'pantalla' ? (activeFit('pantalla') ? ' · calibrado' : ' · sin calibrar') : '';
+      t = src + ' · ' + state.mode.toUpperCase() + (state.mode === 'lapiz' ? '/' + state.selected.lapizSub : '') + ' · ' + h + cal;
     }
     setText(el, t);
     el.classList.toggle('bad', state.sourceActive && handState === 'error');
@@ -1881,9 +2233,11 @@
     if (videoUrl) { try { URL.revokeObjectURL(videoUrl); } catch (e) { /* nada */ } videoUrl = null; }
     try { video.removeAttribute('src'); video.load(); } catch (e) { /* nada */ }
     state.sourceType = null; state.sourceName = ''; state.sourceMeta = null; state.fps = 0;
-    hand.landmarks = null; hand.pts = null; hand.tip = null; hand.pinch = false; hand.prevPinch = false;
+    hand.hands = []; hand.landmarks = null; hand.pts = null; hand.tip = null; hand.pinch = false; hand.prevPinch = false;
     hand.t = 0; hand.lastDetect = 0; hand.indexExt = false;
     air.handDown = false; air.handStroke = null;
+    if (blind.cal.active) cancelBlindCal('se detuvo la fuente');
+    resetBlindTracks();
     resetPhysState(); resetPanState();
     syncSourceUI();
     if (had && !fromSwitch) {
@@ -1974,8 +2328,8 @@
     });
     stage.classList.remove('mode-lapiz', 'mode-fisico', 'mode-pantalla');
     stage.classList.add('mode-' + mode);
-    vkeysEl.hidden = mode !== 'pantalla';
-    calHandlesEl.hidden = mode !== 'fisico';
+    if (vkeysEl) vkeysEl.hidden = true;
+    if (blind.cal.active) cancelBlindCal('cambio de modo');
     if (mode !== 'fisico' && audio.running) {
       stopAudio(); state.selected.fisSound = 'off';
       const s = $('fis-sound'); if (s) s.value = 'off';
@@ -1984,7 +2338,7 @@
     resizeOverlay();
     ensureEnginesForMode();
     updateHud();
-    updateCalUI();
+    updateBlindUI(false);
     syncSourceUI();
     if (fireEvent) {
       addEvent('modo', 'Modo: ' + modeName(mode), modeDesc(mode));
@@ -2010,9 +2364,9 @@
     if (p) p.hidden = sub !== 'papel';
     resetAirState();
     ensureEnginesForMode();
-    addEvent('modo', 'Lápiz: ' + (sub === 'aire' ? 'aire con yema o puntero' : 'papel con OCR'),
-      sub === 'aire' ? 'trazos con el índice/pinza o el puntero; CNN Trazo local' : 'OCR Tesseract.js local sobre el fotograma o una imagen');
-    state.lastWhy = 'Modo lápiz · ' + (sub === 'aire' ? 'glifos trazados en el aire con cierre por pausa de ' + AIR_PAUSE + ' ms; red CNN local de 36 clases.' : 'texto de papel leído con OCR local Tesseract.js; se añade tal cual.');
+    addEvent('modo', 'Mano: ' + (sub === 'aire' ? 'escritura en el aire sin trazo visible' : 'papel con OCR'),
+      sub === 'aire' ? 'la yema del índice se sigue, pero la letra no se dibuja; CNN Trazo local' : 'OCR Tesseract.js local sobre el fotograma o una imagen');
+    state.lastWhy = 'Modo mano · ' + (sub === 'aire' ? 'glifos escritos en el aire con cierre por pausa de ' + AIR_PAUSE + ' ms; el trazo no se dibuja; red CNN local de 36 clases.' : 'texto de papel leído con OCR local Tesseract.js; se añade tal cual.');
     refresh(); updateHud();
   }
 
@@ -2028,11 +2382,7 @@
       fpsFrames++; fpsAcc += dt;
       if (fpsAcc >= 500) { state.fps = fpsFrames * 1000 / fpsAcc; fpsFrames = 0; fpsAcc = 0; }
     } else { state.fps = 0; }
-    if (state.mode === 'fisico') {
-      updatePhys(dt, now);
-      processAudio();
-    }
-    if (state.mode === 'pantalla') updatePan(dt, now);
+    if (state.mode === 'fisico') processAudio();
     drawStageOverlay(now);
     if (now - uiT > 400) {
       uiT = now;
@@ -2049,13 +2399,16 @@
     set('ocr-lang', state.selected.ocrLang);
     set('fis-layout', state.selected.fisLayout);
     set('fis-sound', state.selected.fisSound);
-    set('fis-dwell', state.selected.fisDwell);
+    set('fis-sens', state.selected.fisSens);
     set('pan-layout', state.selected.panLayout);
-    set('pan-gesto', state.selected.panGesto);
-    set('pan-dwell', state.selected.panDwell);
-    setText($('fis-dwell-out'), state.selected.fisDwell + ' ms');
-    setText($('pan-dwell-out'), state.selected.panDwell + ' ms');
-    setText($('sound-status'), 'Audio inactivo · permanencia');
+    set('pan-sens', state.selected.panSens);
+    setText($('fis-sens-out'), state.selected.fisSens + ' %');
+    setText($('pan-sens-out'), state.selected.panSens + ' %');
+    const cb = (id, v) => { const el = $(id); if (el) el.checked = !!v; };
+    cb('chk-air-trace', state.selected.airTrace);
+    cb('chk-fis-zones', state.selected.fisZones);
+    cb('chk-pan-keys', state.selected.panKeys);
+    setText($('sound-status'), 'Audio inactivo · el movimiento de los dedos basta');
     document.querySelectorAll('[data-lapiz-sub]').forEach((b) => {
       const on = b.dataset.lapizSub === state.selected.lapizSub;
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -2112,6 +2465,12 @@
         'cambia cómo la mano empieza y termina cada trazo del aire');
       refresh();
     });
+    $('chk-air-trace').addEventListener('change', (e) => {
+      state.selected.airTrace = !!e.target.checked;
+      addEvent('ajuste', state.selected.airTrace ? 'Trazo visible' : 'Trazo invisible',
+        state.selected.airTrace ? 'se dibuja la trayectoria del índice para depurar' : 'la letra no se dibuja; solo se sigue la yema');
+      refresh();
+    });
     $('btn-air-rec').addEventListener('click', () => {
       if (!air.strokes.length) { toast('No hay trazos pendientes'); return; }
       finishAirGlyph(false);
@@ -2138,57 +2497,66 @@
     });
     $('btn-ocr-sample').addEventListener('click', sampleOcrSheet);
 
-    /* teclado físico */
+    /* teclado físico a ciegas */
     $('fis-layout').addEventListener('change', (e) => {
       state.selected.fisLayout = e.target.value;
-      phys.hoverKey = null; phys.dwellKey = null; phys.dwellAcc = 0; phys.lockKey = null; phys.flash = null;
-      cal.cache = null; updateCalUI();
-      addEvent('ajuste', 'Layout físico: ' + layoutLabel('fisLayout'), 'la rejilla 15×5 se interpreta con el layout ' + layoutLabel('fisLayout'));
-      refresh();
+      resetBlindTracks();
+      addEvent('ajuste', 'Layout físico: ' + layoutLabel('fisLayout'),
+        activeFit('fisico') ? 'la calibración de este layout está disponible' : 'este layout aún no está calibrado');
+      updateBlindUI(true);
+      refresh(); updateHud();
     });
     $('fis-sound').addEventListener('change', async (e) => {
       const v = e.target.value;
       if (v === 'off') {
         stopAudio(); state.selected.fisSound = 'off';
-        addEvent('audio', 'Detección de clics desactivada', 'pulsación por permanencia de ' + state.selected.fisDwell + ' ms sobre la tecla');
+        addEvent('audio', 'Audio de clics desactivado', 'la pulsación se infiere solo por el movimiento de las yemas');
         refresh(); updateHud();
       } else {
         await setAudioSource(v);
         refresh();
       }
     });
-    $('fis-dwell').addEventListener('input', (e) => {
-      state.selected.fisDwell = Number(e.target.value) || 380;
-      setText($('fis-dwell-out'), state.selected.fisDwell + ' ms');
-      phys.dwellAcc = 0;
+    $('fis-sens').addEventListener('input', (e) => {
+      state.selected.fisSens = Number(e.target.value) || 13;
+      setText($('fis-sens-out'), state.selected.fisSens + ' %');
+      resetBlindTracks();
     });
-    $('fis-dwell').addEventListener('change', () => {
-      addEvent('ajuste', 'Permanencia física: ' + state.selected.fisDwell + ' ms', 'tiempo que hay que mantener la yema o el puntero sobre una tecla para pulsarla sin sonido');
+    $('fis-sens').addEventListener('change', () => {
+      addEvent('ajuste', 'Sensibilidad física: ' + state.selected.fisSens + ' %', 'recorrido mínimo de la yema para contar como pulsación, relativo al tamaño de la mano');
     });
-    $('btn-cal-reset').addEventListener('click', () => { resetCalibration(); toast('Esquinas reiniciadas'); });
+    $('chk-fis-zones').addEventListener('change', (e) => {
+      state.selected.fisZones = !!e.target.checked;
+      addEvent('ajuste', state.selected.fisZones ? 'Zonas físicas visibles' : 'Zonas físicas ocultas',
+        state.selected.fisZones ? 'se dibuja la rejilla inferida para comprobar la calibración' : 'no se dibuja nada sobre el teclado: solo se siguen las manos');
+    });
+    $('btn-fis-cal').addEventListener('click', () => startBlindCal('fisico'));
+    $('btn-fis-forget').addEventListener('click', () => forgetBlind('fisico'));
 
-    /* teclado en pantalla */
+    /* pantalla táctil a ciegas */
     $('pan-layout').addEventListener('change', (e) => {
       state.selected.panLayout = e.target.value;
-      resetPanState(); buildVirtualKeyboard();
-      addEvent('ajuste', 'Layout de pantalla: ' + layoutLabel('panLayout'), 'las teclas QWERTY del overlay cambian a ' + layoutLabel('panLayout'));
-      refresh();
+      resetBlindTracks(); buildVirtualKeyboard();
+      addEvent('ajuste', 'Layout de pantalla: ' + layoutLabel('panLayout'),
+        activeFit('pantalla') ? 'la calibración de este layout está disponible' : 'este layout aún no está calibrado');
+      updateBlindUI(true);
+      refresh(); updateHud();
     });
-    $('pan-gesto').addEventListener('change', (e) => {
-      state.selected.panGesto = e.target.value;
-      resetPanState();
-      addEvent('ajuste', 'Disparo en pantalla: ' + (e.target.value === 'pinza' ? 'pinza pulgar-índice' : 'permanencia de la yema'),
-        e.target.value === 'pinza' ? 'junta pulgar e índice sobre una tecla para pulsarla' : 'mantén el índice sobre una tecla ' + state.selected.panDwell + ' ms');
-      refresh();
+    $('pan-sens').addEventListener('input', (e) => {
+      state.selected.panSens = Number(e.target.value) || 12;
+      setText($('pan-sens-out'), state.selected.panSens + ' %');
+      resetBlindTracks();
     });
-    $('pan-dwell').addEventListener('input', (e) => {
-      state.selected.panDwell = Number(e.target.value) || 850;
-      setText($('pan-dwell-out'), state.selected.panDwell + ' ms');
-      resetPanState();
+    $('pan-sens').addEventListener('change', () => {
+      addEvent('ajuste', 'Sensibilidad táctil: ' + state.selected.panSens + ' %', 'recorrido mínimo del dedo hacia la pantalla para contar como toque');
     });
-    $('pan-dwell').addEventListener('change', () => {
-      addEvent('ajuste', 'Permanencia de pantalla: ' + state.selected.panDwell + ' ms', 'tiempo de permanencia de la yema sobre una tecla del QWERTY');
+    $('chk-pan-keys').addEventListener('change', (e) => {
+      state.selected.panKeys = !!e.target.checked;
+      addEvent('ajuste', state.selected.panKeys ? 'Zonas táctiles visibles' : 'Zonas táctiles ocultas',
+        state.selected.panKeys ? 'se dibuja la rejilla inferida para comprobar la calibración' : 'la pantalla no se lee ni se dibuja');
     });
+    $('btn-pan-cal').addEventListener('click', () => startBlindCal('pantalla'));
+    $('btn-pan-forget').addEventListener('click', () => forgetBlind('pantalla'));
 
     /* resultado */
     $('btn-copy-msg').addEventListener('click', () => copyText(state.message, 'Mensaje copiado'));
@@ -2239,9 +2607,27 @@
     });
   }
 
+  /* ---------- gancho de pruebas (solo con ?test=1) ---------- */
+  function exposeTestHook() {
+    if (!/[?&]test=1(?:&|$)/.test(location.search)) return;
+    window.__trazoTest = {
+      feed(hands, now) {
+        const res = {
+          landmarks: hands.map((h) => h.lm || h.landmarks || h),
+          handednesses: hands.map((h) => [{ categoryName: h.role === 'left' ? 'Left' : 'Right', score: 1 }])
+        };
+        processHandResult(res, typeof now === 'number' ? now : performance.now());
+      },
+      processHandResult, hand, state, blind, air, typeKey, startBlindCal, cancelBlindCal,
+      activeFit, applyAffine, applyH, fitAffine, keyByChar, poseSpecs, keyCandidates,
+      videoNormToStage, stageSize: () => ({ w: stageW, h: stageH }),
+      setMode, updateBlindUI, refresh, renderStats
+    };
+  }
+
   /* ---------- inicio ---------- */
   function init() {
-    initCalibration();
+    loadBlindStore();
     buildVirtualKeyboard();
     syncControlValues();
     wireEvents();
@@ -2253,6 +2639,8 @@
     refresh();
     renderTimeline();
     updateHud();
+    updateBlindUI(false);
+    exposeTestHook();
     requestAnimationFrame(frameLoop);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

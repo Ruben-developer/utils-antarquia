@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trazo — Utils Antarquía</title>
-<meta name="description" content="Descifra mensajes escritos a lápiz en el aire o en papel, en teclado físico o en teclado en pantalla, desde la cámara o un video. Mensaje, confianza, método, idioma, por qué y línea de tiempo. Todo local.">
+<meta name="description" content="Trazo infiere lo que escribes solo por la posición y el movimiento de tus manos: escritura en el aire sin ver el trazo, tecleo físico y tecleo táctil sin ver el teclado ni la pantalla. Mensaje, confianza, alternativas y motivo. Todo local.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,4 92,27 92,73 50,96 8,73 8,27' fill='%23ffc800'/%3E%3Cpolygon points='50,14 84,33 84,67 50,86 16,67 16,33' fill='%230a0a0a'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -42,6 +42,10 @@ a{color:var(--accent)}
 h1{font-family:var(--display);font-weight:900;font-size:clamp(32px,5.2vw,46px);line-height:.95;letter-spacing:-.03em;text-transform:uppercase;margin:0}
 .head p{margin:7px 0 0;color:var(--mut);font-size:12px;line-height:1.55;max-width:86ch}
 .head p b{color:var(--fg);font-weight:400}
+.blindstrip{display:flex;flex-wrap:wrap;gap:5px 20px;align-items:center;border:1px solid var(--line);background:linear-gradient(90deg,rgba(255,200,0,.09),rgba(255,200,0,0) 72%);padding:8px 11px;margin:0 0 14px;font-size:10.5px;color:var(--mut)}
+.blindstrip b{color:var(--accent);font-size:9px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+.blindstrip span{display:inline-flex;align-items:center;gap:5px}
+.blindstrip i{font-style:normal;color:var(--accent)}
 
 .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line-2);margin:0 0 14px}
 .tabs button{display:flex;align-items:center;gap:10px;text-align:left;min-width:0;font:inherit;padding:11px 13px;border:0;border-right:1px solid var(--line-2);background:transparent;color:var(--mut);cursor:pointer}
@@ -82,6 +86,7 @@ output{font-size:10.5px;color:var(--fg);min-width:46px;display:inline-block}
 .sourcebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
 .sourcebar .chk{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);cursor:pointer;user-select:none;padding:4px 2px}
 .chk input{accent-color:var(--accent);width:15px;height:15px;margin:0}
+.ctrlrow .chk{display:inline-flex;align-items:center;gap:6px;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);cursor:pointer;user-select:none}
 
 .stage{position:relative;aspect-ratio:16/9;width:100%;background:#060606;border:1px solid var(--line);overflow:hidden;user-select:none;isolation:isolate}
 .stage.mode-pantalla{background:radial-gradient(ellipse at 50% 12%,#1d1705 0%,#070707 72%)}
@@ -120,6 +125,11 @@ output{font-size:10.5px;color:var(--fg);min-width:46px;display:inline-block}
 
 /* panel de modo */
 .modebox{margin-top:11px;padding-top:11px;border-top:1px solid var(--line)}
+.stage-card{display:flex;flex-direction:column}
+.stage-card .sourcebar{order:0}
+.stage-card .modebox{order:1;margin:0 0 11px;padding:0 0 11px;border-top:0;border-bottom:1px solid var(--line)}
+.stage-card #stage{order:2}
+.stage-card .stagefoot{order:3}
 .hint{margin:0;color:var(--mut);font-size:11px;line-height:1.55}
 .hint b{color:var(--fg);font-weight:700}
 .segrow{display:flex;flex-wrap:wrap;border:1px solid var(--line-2);width:fit-content;max-width:100%;margin-bottom:9px}
@@ -243,22 +253,30 @@ footer a:hover{color:var(--accent)}
     <div class="hexico" aria-hidden="true"><span>✎</span></div>
     <div>
       <h1>Trazo</h1>
-      <p><b>Descifra lo que se escribe con lápiz, teclado físico o teclado en pantalla</b>, desde la cámara o un video. Muestra el mensaje y también cómo lo dedujo: confianza, método, alternativas, idioma, motivo de cada inferencia y línea de tiempo. Todo en tu navegador.</p>
+      <p><b>Trazo infiere lo que escribes solo por la posición y el movimiento de tus manos.</b> Escribes en el aire, tecleas en un teclado físico o tocas una pantalla, y Trazo reconstruye el texto aunque el papel, el teclado o la pantalla no se vean. Muestra la confianza, las alternativas y el motivo de cada inferencia. Todo en tu navegador.</p>
     </div>
   </header>
 
+  <div class="blindstrip" aria-label="Qué observa Trazo">
+    <b>Sin ver lo que escribes</b>
+    <span><i>✍</i> escritura en el aire: el trazo no se dibuja</span>
+    <span><i>⌨</i> teclado físico: puede estar fuera de cámara</span>
+    <span><i>▦</i> pantalla táctil: la pantalla no se lee</span>
+    <span><i>◉</i> solo pose, trayectoria y pulsaciones de las manos</span>
+  </div>
+
   <div class="tabs" role="tablist" aria-label="Modo de escritura">
     <button type="button" role="tab" id="tab-lapiz" aria-controls="panel-lapiz" aria-selected="true" tabindex="0" data-mode="lapiz">
-      <span class="ico" aria-hidden="true">✎</span>
-      <span class="txt"><b>Lápiz</b><small>aire con la yema · papel con OCR</small></span>
+      <span class="ico" aria-hidden="true">✍</span>
+      <span class="txt"><b>Mano</b><small>escribe en el aire · sin ver el trazo</small></span>
     </button>
     <button type="button" role="tab" id="tab-fisico" aria-controls="panel-fisico" aria-selected="false" tabindex="-1" data-mode="fisico">
       <span class="ico" aria-hidden="true">⌨</span>
-      <span class="txt"><b>Teclado físico</b><small>calibrar esquinas · clic o permanencia</small></span>
+      <span class="txt"><b>Teclado físico</b><small>a ciegas · solo el movimiento de los dedos</small></span>
     </button>
     <button type="button" role="tab" id="tab-pantalla" aria-controls="panel-pantalla" aria-selected="false" tabindex="-1" data-mode="pantalla">
       <span class="ico" aria-hidden="true">▦</span>
-      <span class="txt"><b>Teclado en pantalla</b><small>QWERTY grande · toque, yema o pinza</small></span>
+      <span class="txt"><b>Pantalla táctil</b><small>a ciegas · toques sin leer la pantalla</small></span>
     </button>
   </div>
 
@@ -277,43 +295,38 @@ footer a:hover{color:var(--accent)}
         <canvas id="overlay" aria-hidden="true"></canvas>
         <div id="stage-empty" class="stage-empty">
           <b>Activa la cámara o sube un video</b>
-          <span>También puedes dibujar en el aire con el puntero o el dedo táctil, y en el teclado en pantalla escribir tocando las teclas, sin fuente.</span>
+          <span>Trazo solo necesita ver tus manos. Para escribir en el aire también puedes usar el puntero; el teclado y la pantalla pueden quedar fuera de cámara.</span>
         </div>
-        <div id="vkeys" class="vkeys" role="group" aria-label="Teclado en pantalla" hidden></div>
-        <div id="cal-handles" class="cal-handles" hidden>
-          <button type="button" class="cal-handle" id="cal-h0" data-i="0" aria-label="Vértice 1: esquina superior izquierda de la rejilla de teclas">1</button>
-          <button type="button" class="cal-handle" id="cal-h1" data-i="1" aria-label="Vértice 2: esquina superior derecha de la rejilla de teclas">2</button>
-          <button type="button" class="cal-handle" id="cal-h2" data-i="2" aria-label="Vértice 3: esquina inferior derecha de la rejilla de teclas">3</button>
-          <button type="button" class="cal-handle" id="cal-h3" data-i="3" aria-label="Vértice 4: esquina inferior izquierda de la rejilla de teclas">4</button>
-        </div>
+        <div id="vkeys" class="vkeys" role="group" aria-label="Teclado de referencia" hidden></div>
         <div id="hud" class="hud">Sin fuente</div>
       </div>
 
       <div class="stagefoot">
-        <span id="source-state">Sin fuente · dibuja o apunta con el puntero, o toca el teclado</span>
+        <span id="source-state">Sin fuente · activa la cámara o sube un video para seguir tus manos</span>
         <span id="engine-state">Motores locales sin cargar</span>
       </div>
 
       <div class="modebox" id="panel-lapiz" role="tabpanel" aria-labelledby="tab-lapiz">
-        <div class="segrow" role="group" aria-label="Tipo de lápiz">
-          <button type="button" class="seg on" data-lapiz-sub="aire" aria-pressed="true">✍ Aire · yema</button>
+        <div class="segrow" role="group" aria-label="Tipo de escritura a mano">
+          <button type="button" class="seg on" data-lapiz-sub="aire" aria-pressed="true">✍ Aire · invisible</button>
           <button type="button" class="seg" data-lapiz-sub="papel" aria-pressed="false">▤ Papel · OCR</button>
         </div>
         <div id="sub-aire" class="subpanel">
-          <p class="hint"><b>Aire:</b> dibuja con el dedo índice haciendo pinza (o con el índice extendido), o dibuja directamente con el ratón/táctil sobre el video. Levanta el lápiz y espera 0,8 s para cerrar cada letra; puedes añadir varios trazos antes de la pausa. Reconoce letras A–Z (en mayúscula) y cifras 0–9; si falla, usa las alternativas de la última letra.</p>
+          <p class="hint"><b>Escribe en el aire.</b> Traza cada letra con el índice delante de la cámara. Trazo no dibuja el trazo: solo sigue la punta del dedo y, tras 0,8 s sin moverse, lo convierte en una letra con la CNN local. Puedes escribir varios trazos antes de la pausa. Reconoce A–Z y 0–9; si falla, usa las alternativas.</p>
           <div class="ctrlrow">
             <label for="lapiz-gesto">Gesto</label>
             <select id="lapiz-gesto">
-              <option value="pinza">Pinza (pulgar + índice)</option>
-              <option value="indice">Solo índice extendido</option>
+              <option value="indice">Índice extendido (recomendado)</option>
+              <option value="pinza">Pinza pulgar + índice</option>
             </select>
+            <label class="chk"><input type="checkbox" id="chk-air-trace"> Ver el trazo</label>
             <button type="button" class="btn mini" id="btn-air-rec">Reconocer ahora</button>
             <button type="button" class="btn mini" id="btn-air-space">Espacio</button>
             <span class="hint" id="lapiz-live">Sin trazos todavía.</span>
           </div>
         </div>
         <div id="sub-papel" class="subpanel" hidden>
-          <p class="hint"><b>Papel:</b> pon el texto manuscrito o impreso delante de la cámara, o sube una foto. El OCR local de Tesseract lee el fotograma o la imagen; el texto se añade al mensaje tal cual, sin corrección automática.</p>
+          <p class="hint"><b>Papel:</b> esta es la única excepción visible. Pon el texto manuscrito o impreso delante de la cámara, o sube una foto. El OCR local de Tesseract lee el fotograma o la imagen; el texto se añade al mensaje tal cual, sin corrección automática.</p>
           <div class="ctrlrow">
             <label for="ocr-lang">Idiomas OCR</label>
             <select id="ocr-lang">
@@ -334,54 +347,56 @@ footer a:hover{color:var(--accent)}
       </div>
 
       <div class="modebox" id="panel-fisico" role="tabpanel" aria-labelledby="tab-fisico" hidden>
-        <p class="hint"><b>Teclado físico:</b> arrastra los cuatro vértices numerados hasta las esquinas de la rejilla de teclas que se ve en el video (1 arriba-izquierda, 2 arriba-derecha, 3 abajo-derecha, 4 abajo-izquierda). La rejilla amarilla debe encajar sobre las teclas. Después, con sonido, cada clic se asigna a la yema que esté sobre una tecla; sin sonido, mantén el índice o el puntero sobre una tecla.</p>
+        <p class="hint"><b>Teclado físico a ciegas.</b> La cámara solo mira tus manos; el teclado puede estar fuera de cuadro. Calibra una vez con tres poses: apoyas los dedos en la fila central (A S D F · J K L Ñ), luego en la de arriba (Q W E R · U I O P) y luego en la de abajo (Z X C V · N M , .). Después teclea normal: cada descenso breve de una yema se convierte en la tecla que hay debajo. Mantén las manos en la misma posición que al calibrar; si te desplazas, recalibra. El audio de clics es opcional y ayuda si escribes muy rápido.</p>
         <div class="ctrlrow">
           <label for="fis-layout">Layout</label>
           <select id="fis-layout">
             <option value="es">ES · español</option>
             <option value="en">EN · inglés</option>
           </select>
-          <label for="fis-sound">Pulsación</label>
+          <button type="button" class="btn mini" id="btn-fis-cal">Calibrar a ciegas</button>
+          <button type="button" class="btn mini ghost" id="btn-fis-forget">Olvidar</button>
+          <label for="fis-sens">Sensibilidad</label>
+          <input type="range" id="fis-sens" min="5" max="32" step="1" value="13">
+          <output id="fis-sens-out" for="fis-sens">13 %</output>
+          <label class="chk"><input type="checkbox" id="chk-fis-zones"> Ver zonas</label>
+        </div>
+        <div class="ctrlrow">
+          <label for="fis-sound">Audio de clics</label>
           <select id="fis-sound">
-            <option value="off">Permanencia (sin sonido)</option>
-            <option value="mic">Micrófono · clic de sonido</option>
+            <option value="off">No usar (solo movimiento)</option>
+            <option value="mic">Micrófono · clic real</option>
             <option value="video">Audio del video · clic</option>
           </select>
-          <label for="fis-dwell">Permanencia</label>
-          <input type="range" id="fis-dwell" min="200" max="1000" step="20" value="380">
-          <output id="fis-dwell-out" for="fis-dwell">380 ms</output>
-          <button type="button" class="btn mini" id="btn-cal-reset">Reiniciar esquinas</button>
+          <span class="hint" id="sound-status">Audio inactivo · el movimiento de los dedos basta.</span>
         </div>
         <div class="meterrow">
-          <span id="cal-status">Calibración por defecto · arrastra los vértices</span>
+          <span id="cal-status">Sin calibrar · pulsa «Calibrar a ciegas»</span>
           <span class="meter" aria-hidden="true"><i id="sound-level"></i><b id="sound-thresh"></b></span>
-          <span id="sound-status">Audio inactivo · permanencia</span>
         </div>
         <div class="meterrow">
-          <span id="fis-live">Apunta con el índice o el puntero y mantén sobre una tecla.</span>
+          <span id="fis-live">La cámara solo necesita ver tus manos.</span>
           <span class="meter" aria-hidden="true"><i id="fis-progress"></i></span>
         </div>
       </div>
 
       <div class="modebox" id="panel-pantalla" role="tabpanel" aria-labelledby="tab-pantalla" hidden>
-        <p class="hint"><b>Teclado en pantalla:</b> toca las teclas QWERTY superpuestas al video, o apunta con el dedo índice. Con la mano puedes pulsar manteniendo la yema sobre una tecla, o juntando pulgar e índice si eliges pinza. Mayús y Bloq cambian las letras a mayúsculas.</p>
+        <p class="hint"><b>Pantalla táctil a ciegas.</b> La cámara no lee la pantalla: solo mide dónde toca el dedo. Calibra tocando las cuatro esquinas de tu teclado en pantalla (arriba-izquierda, arriba-derecha, abajo-derecha, abajo-izquierda) cuando Trazo te lo pida. Después escribe tocando; cada toque se convierte en la tecla de esa zona, con su confianza y alternativas. Si mueves la pantalla o la cámara, vuelve a calibrar.</p>
         <div class="ctrlrow">
           <label for="pan-layout">Layout</label>
           <select id="pan-layout">
             <option value="es">ES · español</option>
             <option value="en">EN · inglés</option>
           </select>
-          <label for="pan-gesto">Disparo con la mano</label>
-          <select id="pan-gesto">
-            <option value="dwell">Permanencia de la yema</option>
-            <option value="pinza">Pinza</option>
-          </select>
-          <label for="pan-dwell">Permanencia</label>
-          <input type="range" id="pan-dwell" min="450" max="1600" step="50" value="850">
-          <output id="pan-dwell-out" for="pan-dwell">850 ms</output>
+          <button type="button" class="btn mini" id="btn-pan-cal">Calibrar pantalla</button>
+          <button type="button" class="btn mini ghost" id="btn-pan-forget">Olvidar</button>
+          <label for="pan-sens">Sensibilidad</label>
+          <input type="range" id="pan-sens" min="5" max="32" step="1" value="12">
+          <output id="pan-sens-out" for="pan-sens">12 %</output>
+          <label class="chk"><input type="checkbox" id="chk-pan-keys"> Ver zonas</label>
         </div>
         <div class="meterrow">
-          <span id="pan-live">Sin mano sobre el teclado; toca las teclas o apunta con el dedo.</span>
+          <span id="pan-live">Sin calibrar · toca «Calibrar pantalla» y sigue las cuatro esquinas.</span>
           <span class="meter" aria-hidden="true"><i id="pan-progress"></i></span>
         </div>
       </div>
@@ -400,7 +415,7 @@ footer a:hover{color:var(--accent)}
         <div class="fact"><dt>Motor</dt><dd id="fact-motor">—</dd></div>
       </dl>
       <div class="why-label">Por qué</div>
-      <div class="why" id="fact-why">Todavía no hay inferencias. Activa una fuente o usa el puntero, el teclado en pantalla o la hoja de ejemplo.</div>
+      <div class="why" id="fact-why">Todavía no hay inferencias. Activa la cámara o sube un video; Trazo solo necesita ver tus manos, no el teclado ni la pantalla.</div>
       <div class="exports" role="group" aria-label="Copiar y exportar">
         <button type="button" class="btn mini" id="btn-copy-msg">Copiar mensaje</button>
         <button type="button" class="btn mini" id="btn-export-txt">TXT</button>
@@ -419,10 +434,11 @@ footer a:hover{color:var(--accent)}
         <div class="stat"><span>Tiempo</span><b id="st-elapsed">0:00.0</b></div>
         <div class="stat"><span>Conf. media</span><b id="st-conf">—</b></div>
         <div class="stat"><span>Conf. mínima</span><b id="st-confmin">—</b></div>
-        <div class="stat"><span>Letras aire</span><b id="st-letters">0</b></div>
+        <div class="stat"><span>Glifos de aire</span><b id="st-letters">0</b></div>
         <div class="stat"><span>Teclas</span><b id="st-keys">0</b></div>
-        <div class="stat"><span>Clics usados</span><b id="st-clicks">0 / 0</b></div>
-        <div class="stat"><span>Mano detectada</span><b id="st-hand">—</b></div>
+        <div class="stat"><span>Pulsaciones</span><b id="st-clicks">0 / 0</b></div>
+        <div class="stat"><span>Manos</span><b id="st-hand">—</b></div>
+        <div class="stat"><span>Error calib.</span><b id="st-calerr">—</b></div>
         <div class="stat"><span>FPS de análisis</span><b id="st-fps">—</b></div>
         <div class="stat"><span>Eventos</span><b id="st-events">0</b></div>
       </div>
@@ -445,7 +461,7 @@ footer a:hover{color:var(--accent)}
     </section>
   </div>
 
-  <p class="note"><b>Todo pasa en tu navegador.</b> La cámara, el video, el micrófono y las imágenes no se suben a ningún servidor: el seguimiento de manos (MediaPipe), la red propia de letras (CNN Trazo), el OCR (Tesseract.js) y la detección de clics (Web Audio) se cargan como archivos locales de este sitio. Las inferencias son estimaciones con su confianza y alternativas a la vista; un clic o una yema pueden fallar, y el teclado físico necesita una calibración razonable. Nada de esto es magia para espiar a distancia: es lectura asistida de lo que la cámara alcanza a ver.</p>
+  <p class="note"><b>Todo pasa en tu navegador.</b> La cámara, el video, el micrófono y las imágenes no se suben a ningún servidor: el seguimiento de manos (MediaPipe), la red propia de letras (CNN Trazo), el OCR (Tesseract.js) y la detección de clics (Web Audio) se cargan como archivos locales de este sitio. Trazo no lee el teclado ni la pantalla: infiere la tecla por la posición y el descenso de cada dedo, y la letra por la trayectoria del índice. Son estimaciones: cada resultado muestra su confianza, sus alternativas y el motivo. La calibración es local y se guarda en este navegador; puedes olvidarla cuando quieras. Nada de esto es magia para espiar a distancia: es lectura asistida de lo que la cámara alcanza a ver de tus manos.</p>
 
   <footer><span>Trazo · utils.antarquia.cl</span><span><a href="../index.html">← volver al panal</a></span></footer>
 </div>
