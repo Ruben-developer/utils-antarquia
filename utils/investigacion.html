@@ -9,37 +9,50 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,4 92,27 92,73 50,96 8,73 8,27' fill='%23ffc800'/%3E%3Cpolygon points='50,14 84,33 84,67 50,86 16,67 16,33' fill='%230a0a0a'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="../assets/tool.css">
 <style>
-  .wide{max-width:1500px}
-
+  /* ---------- pantalla completa con menús flotantes ---------- */
+  html,body{height:100%;overflow:hidden}
+  .wide{
+    position:fixed;inset:0;z-index:1;
+    max-width:none;margin:0;padding:0;
+  }
   .app{
-    display:grid;
-    grid-template-columns:minmax(0,1fr) 356px;
-    gap:14px;
-    height:calc(100dvh - 236px);
-    min-height:560px;
+    --side-w:360px;
+    position:absolute;inset:0;
+    display:block;height:100dvh;min-height:0;
   }
 
   /* ---------- escenario ---------- */
   .stage{
-    position:relative;
-    display:flex;
-    flex-direction:column;
-    min-height:0;
+    position:absolute;inset:0;
     background:#0b0b09;
-    border:1px solid var(--line);
+    overflow:hidden;
   }
   .stage:fullscreen{width:100vw;height:100dvh;border:0}
   .toolbar{
+    position:absolute;top:12px;left:12px;right:12px;z-index:20;
     display:flex;
     align-items:center;
-    gap:5px;
+    gap:4px;
     flex-wrap:wrap;
     padding:7px;
-    background:#0d0d0b;
-    border-bottom:1px solid var(--line);
-    flex:none;
+    background:rgba(12,12,10,.86);
+    border:1px solid rgba(255,200,0,.18);
+    box-shadow:0 10px 30px rgba(0,0,0,.45);
+    backdrop-filter:blur(12px) saturate(1.2);
+    -webkit-backdrop-filter:blur(12px) saturate(1.2);
+    transition:right .24s ease;
   }
-  .toolbar button{padding:6px 8px;font-size:9px;letter-spacing:.08em;gap:5px}
+  .tb-tools{display:contents}
+  .app.side-open .toolbar{right:calc(var(--side-w) + 24px)}
+  .toolbar button,.toolbar .back{padding:6px 8px;font-size:9px;letter-spacing:.08em;gap:5px;order:0}
+  .toolbar .back{line-height:1.2;background:#15140f;border-color:var(--line-2);color:var(--text)}
+  .toolbar .back:hover,.toolbar .back:focus-visible{background:var(--yellow);border-color:var(--yellow);color:#000}
+  .toolbar .tb-title{
+    font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--yellow);padding:0 4px;white-space:nowrap;order:0;
+  }
+  #btn-side{order:99;margin-left:auto}
+  #btn-side[aria-expanded="true"]{background:var(--yellow);border-color:var(--yellow);color:#000}
   .toolbar button[aria-pressed="true"]{background:var(--yellow);border-color:var(--yellow);color:#000}
   .toolbar .sep{width:1px;height:20px;background:var(--line);margin:0 2px;flex:none}
   .searchbox{flex:1 1 120px;min-width:100px;max-width:200px}
@@ -51,9 +64,7 @@
   #search:focus{border-color:var(--yellow)}
 
   #viewport{
-    position:relative;
-    flex:1;
-    min-height:0;
+    position:absolute;inset:0;
     overflow:hidden;
     cursor:grab;
     touch-action:none;
@@ -271,8 +282,44 @@
   .bg-cork .edge-label{fill:#5e130e;stroke:rgba(255,244,220,.88);stroke-width:3.5;paint-order:stroke;stroke-linejoin:round}
   .bg-slate .edge-label{fill:#ffd9d2;stroke:rgba(10,20,16,.9);stroke-width:3.5;paint-order:stroke;stroke-linejoin:round}
 
-  /* ---------- panel lateral ---------- */
-  .side{display:flex;flex-direction:column;gap:10px;min-height:0}
+  /* ---------- panel lateral flotante ---------- */
+  .side{
+    position:absolute;top:12px;right:12px;bottom:12px;z-index:30;
+    width:var(--side-w);max-width:calc(100vw - 24px);
+    display:flex;flex-direction:column;gap:10px;min-height:0;
+    padding:10px;
+    background:rgba(13,13,11,.93);
+    border:1px solid rgba(255,200,0,.2);
+    box-shadow:0 24px 70px rgba(0,0,0,.6);
+    backdrop-filter:blur(16px) saturate(1.2);
+    -webkit-backdrop-filter:blur(16px) saturate(1.2);
+    transition:transform .24s ease,opacity .24s ease,visibility .24s;
+  }
+  .app:not(.side-open) .side{
+    transform:translateX(calc(100% + 24px));
+    opacity:0;visibility:hidden;pointer-events:none;
+  }
+  .side-top{display:flex;align-items:flex-start;gap:8px;flex:none}
+  .case-switch{flex:1;min-width:0}
+  .case-switch .lbl{margin-bottom:6px}
+  .case-chips{display:flex;gap:5px;overflow-x:auto;padding:2px 1px 5px;scrollbar-width:thin}
+  .case-chip{
+    display:inline-flex;align-items:center;gap:5px;flex:none;max-width:160px;
+    padding:5px 8px;font-family:var(--mono);font-size:9px;font-weight:400;letter-spacing:.06em;
+    text-transform:none;background:#15140f;border:1px solid var(--line-2);color:var(--muted);
+    white-space:nowrap;overflow:hidden;
+  }
+  .case-chip > span{overflow:hidden;text-overflow:ellipsis}
+  .case-chip > small{font-size:8px;opacity:.65;flex:none}
+  .case-chip:hover{background:#1c1a12;border-color:var(--yellow);color:var(--text)}
+  .case-chip[aria-pressed="true"]{background:var(--yellow);border-color:var(--yellow);color:#000;font-weight:700}
+  .case-chip[aria-pressed="true"]:hover{background:var(--yellow-soft);color:#000}
+  .case-chip.add{padding:5px 9px;color:var(--yellow)}
+  .iconbtn{
+    flex:none;width:27px;height:27px;padding:0;justify-content:center;align-items:center;
+    font-size:11px;line-height:1;background:#15140f;border-color:var(--line-2);color:var(--muted);
+  }
+  .iconbtn:hover{background:var(--yellow);border-color:var(--yellow);color:#000}
   .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;flex:none}
   .tab{justify-content:center;padding:8px 4px;font-size:9px;letter-spacing:.1em;border-color:var(--line);color:var(--muted)}
   .tab[aria-pressed="true"]{background:var(--yellow);border-color:var(--yellow);color:#000}
@@ -351,63 +398,41 @@
   .meter.warn i{background:#ff9d7a}
   .meter + .stats{margin-top:8px;padding-top:0;border-top:0}
 
+  @media (max-width:1499px){
+    .toolbar .tb-title{display:none}
+  }
+  @media (max-width:1366px){
+    .toolbar button,.toolbar .back{padding:5px 6px}
+  }
   @media (max-width:1080px){
-    .app{grid-template-columns:1fr;height:auto}
-    .stage{height:min(72dvh,720px)}
-    .side{display:block}
-    .tabs{position:sticky;top:0;z-index:5;background:var(--bg);padding:4px 0 6px}
-    .panes{overflow:visible}
+    .app.side-open .toolbar{right:12px}
+    .side{
+      top:10px;right:10px;bottom:10px;
+      width:min(380px,calc(100vw - 20px));max-width:none;
+    }
   }
   @media (max-width:700px){
-    .stage{height:min(68dvh,620px)}
-    .toolbar .searchbox{flex-basis:100%;max-width:none;order:9}
-    .toolbar .sep{display:none}
+    .toolbar{top:8px;left:8px;right:8px;gap:4px;padding:6px}
+    .tb-tools{
+      display:flex;align-items:center;flex-wrap:nowrap;gap:4px;
+      order:2;flex:1 1 100%;min-width:0;overflow-x:auto;
+      padding:2px 0 3px;scrollbar-width:thin;
+    }
+    .tb-tools > *{flex:none}
+    .tb-tools .searchbox{flex:0 0 150px;max-width:150px;min-width:0;order:0}
+    .tb-tools .sep{display:none}
+    #btn-side{order:1;margin-left:auto}
     .canvas-hint{font-size:8px;max-width:65%}
-    .tabs{grid-template-columns:repeat(2,1fr)}
+    .side{top:8px;right:8px;bottom:8px;width:calc(100vw - 16px);padding:8px}
+    .tabs{grid-template-columns:repeat(4,1fr)}
   }
 </style>
 </head>
 <body>
 
-<nav class="top">
-  <a class="back" href="../index.html">← panal</a>
-  <div class="brand"><b>utils</b> / antarquía</div>
-</nav>
-
 <main class="wide">
-  <div class="head">
-    <div class="hexico"><span>🕵️</span></div>
-    <div>
-      <h1>Investigación</h1>
-      <p class="sub">Tablero de corcho o pizarra: fichas, recortes, fotos, pruebas e hipótesis unidas con lana roja · cronología, pendientes y varios casos guardados aquí</p>
-    </div>
-  </div>
-
-  <div class="app">
+  <div class="app" id="app">
     <section class="stage" id="stage" aria-label="Tablero de investigación">
-      <div class="toolbar" role="toolbar" aria-label="Herramientas del tablero">
-        <button type="button" data-add="ficha" title="Nueva ficha (N)">+ Ficha</button>
-        <button type="button" data-add="recorte" title="Nuevo recorte de prensa (C)">+ Recorte</button>
-        <button type="button" data-add="foto" title="Nueva foto (P)">+ Foto</button>
-        <button type="button" data-add="nota" title="Nueva nota (T)">+ Nota</button>
-        <button type="button" data-add="prueba" title="Nueva prueba (E)">+ Prueba</button>
-        <button type="button" data-add="hipotesis" title="Nueva hipótesis (H)">+ Hipótesis</button>
-        <span class="sep" aria-hidden="true"></span>
-        <button type="button" id="btn-link" aria-pressed="false" title="Conectar dos piezas con lana (L)">⇄ Hilo</button>
-        <div class="searchbox">
-          <input type="search" id="search" placeholder="buscar pieza…" aria-label="Buscar piezas en el tablero" autocomplete="off">
-        </div>
-        <span class="sep" aria-hidden="true"></span>
-        <button type="button" id="btn-zoom-out" aria-label="Alejar" title="Alejar (-)">−</button>
-        <button type="button" id="btn-zoom-label" class="ghost" title="Volver al 100%">100%</button>
-        <button type="button" id="btn-zoom-in" aria-label="Acercar" title="Acercar (+)">+</button>
-        <button type="button" id="btn-fit" title="Ajustar todo el tablero (F)">Ajustar</button>
-        <button type="button" id="btn-full" aria-label="Pantalla completa" title="Pantalla completa">⛶</button>
-        <span class="sep" aria-hidden="true"></span>
-        <button type="button" id="btn-undo" title="Deshacer (Ctrl+Z)">↶</button>
-        <button type="button" id="btn-redo" title="Rehacer (Ctrl+Shift+Z)">↷</button>
-      </div>
-
       <div id="viewport" class="bg-cork" role="application" tabindex="0" aria-label="Tablero: doble clic para una nota rápida, arrastra el fondo para moverte, rueda para acercar y suelta imágenes para añadirlas">
         <div id="world">
           <svg id="edges" viewBox="-20000 -15000 40000 30000" aria-hidden="true"></svg>
@@ -416,9 +441,45 @@
         <p class="empty-hint" id="empty-hint"><span class="big" aria-hidden="true">📌</span><span>Tablero vacío</span><span>doble clic para una nota · o usa + Ficha</span></p>
         <p class="canvas-hint" id="canvas-hint">doble clic: nota · arrastra el fondo: mover · rueda: zoom · suelta una imagen: foto</p>
       </div>
+
+      <div class="toolbar" role="toolbar" aria-label="Herramientas del tablero">
+        <a class="back" href="../index.html" title="Volver al panal">← panal</a>
+        <span class="tb-title">Investigación</span>
+        <button type="button" id="btn-side" aria-expanded="true" aria-controls="side" title="Mostrar u ocultar el panel de casos">☰ Panel</button>
+        <div class="tb-tools">
+          <span class="sep" aria-hidden="true"></span>
+          <button type="button" data-add="ficha" title="Nueva ficha (N)">+ Ficha</button>
+          <button type="button" data-add="recorte" title="Nuevo recorte de prensa (C)">+ Recorte</button>
+          <button type="button" data-add="foto" title="Nueva foto (P)">+ Foto</button>
+          <button type="button" data-add="nota" title="Nueva nota (T)">+ Nota</button>
+          <button type="button" data-add="prueba" title="Nueva prueba (E)">+ Prueba</button>
+          <button type="button" data-add="hipotesis" title="Nueva hipótesis (H)">+ Hipótesis</button>
+          <span class="sep" aria-hidden="true"></span>
+          <button type="button" id="btn-link" aria-pressed="false" title="Conectar dos piezas con lana (L)">⇄ Hilo</button>
+          <div class="searchbox">
+            <input type="search" id="search" placeholder="buscar pieza…" aria-label="Buscar piezas en el tablero" autocomplete="off">
+          </div>
+          <span class="sep" aria-hidden="true"></span>
+          <button type="button" id="btn-zoom-out" aria-label="Alejar" title="Alejar (-)">−</button>
+          <button type="button" id="btn-zoom-label" class="ghost" title="Volver al 100%">100%</button>
+          <button type="button" id="btn-zoom-in" aria-label="Acercar" title="Acercar (+)">+</button>
+          <button type="button" id="btn-fit" title="Ajustar todo el tablero (F)">Ajustar</button>
+          <button type="button" id="btn-full" aria-label="Pantalla completa" title="Pantalla completa">⛶</button>
+          <span class="sep" aria-hidden="true"></span>
+          <button type="button" id="btn-undo" title="Deshacer (Ctrl+Z)">↶</button>
+          <button type="button" id="btn-redo" title="Rehacer (Ctrl+Shift+Z)">↷</button>
+        </div>
+      </div>
     </section>
 
-    <aside class="side" aria-label="Panel del caso">
+    <aside class="side" id="side" aria-label="Panel del caso">
+      <div class="side-top">
+        <div class="case-switch">
+          <span class="lbl" id="case-chips-lbl">Casos</span>
+          <div class="case-chips" id="case-chips" role="group" aria-labelledby="case-chips-lbl"></div>
+        </div>
+        <button type="button" class="iconbtn" id="btn-side-close" aria-label="Cerrar panel" title="Cerrar panel">✕</button>
+      </div>
       <div class="tabs" role="group" aria-label="Secciones del panel">
         <button type="button" class="tab" data-tab="caso" aria-pressed="true">Caso</button>
         <button type="button" class="tab" data-tab="pieza" aria-pressed="false">Pieza</button>
@@ -431,8 +492,7 @@
             <h2>Caso</h2>
             <label class="lbl" for="case-name">Nombre del caso</label>
             <input type="text" id="case-name" maxlength="80" autocomplete="off" placeholder="Caso sin título">
-            <label class="lbl" for="case-select" style="margin-top:12px">Casos guardados</label>
-            <select id="case-select" aria-label="Elegir caso guardado"></select>
+            <p class="hint" style="margin-top:8px">Cambia de caso con las fichas de arriba; cada uno guarda sus piezas, hilos y cuaderno.</p>
             <div class="row">
               <button type="button" id="btn-new-case">Nuevo</button>
               <button type="button" id="btn-dup-case">Duplicar</button>
@@ -597,8 +657,6 @@
     </aside>
   </div>
 </main>
-
-<footer><a href="../index.html">utils.antarquia.cl</a></footer>
 
 <script src="../assets/tool.js"></script>
 <script>
@@ -823,6 +881,7 @@
   let query = '', editDirty = false;
   let history = [], future = [], saveTimer = null, storageWarned = false;
 
+  const app = q('#app'), side = q('#side');
   const viewport = q('#viewport'), world = q('#world'), edgesSvg = q('#edges'), nodesEl = q('#nodes');
   const fieldEls = { title: q('#n-title'), role: q('#n-role'), source: q('#n-source'), date: q('#n-date'), status: q('#n-status'), body: q('#n-body') };
 
@@ -900,6 +959,43 @@
     restore(future.pop());
   }
 
+  /* ---------- panel lateral flotante ---------- */
+  const SIDE_KEY = 'antarquia_investigacion_side_v1';
+  function sidePreferred() {
+    try {
+      const v = localStorage.getItem(SIDE_KEY);
+      if (v === '1') return true;
+      if (v === '0') return false;
+    } catch (e) {}
+    return window.matchMedia('(min-width:1081px)').matches;
+  }
+  function setSide(open, persist = true) {
+    open = !!open;
+    const wasOpen = app.classList.contains('side-open');
+    app.classList.toggle('side-open', open);
+    q('#btn-side').setAttribute('aria-expanded', String(open));
+    side.toggleAttribute('inert', !open);
+    side.setAttribute('aria-hidden', String(!open));
+    if (persist) { try { localStorage.setItem(SIDE_KEY, open ? '1' : '0'); } catch (e) {} }
+    if (!open && wasOpen && side.contains(document.activeElement)) q('#btn-side').focus();
+  }
+  function openSideForEdit() {
+    if (!app.classList.contains('side-open')) setSide(true, false);
+  }
+  /* rectángulo libre de solapamientos: debajo de la barra y a la izquierda del panel */
+  function usableBox() {
+    const vw = viewport.clientWidth || 800, vh = viewport.clientHeight || 600;
+    const sideW = app.classList.contains('side-open') && window.innerWidth > 1080
+      ? (side.offsetWidth + 24) : 0;
+    const tb = q('.toolbar');
+    const topInset = tb ? Math.min(tb.offsetHeight + 24, Math.floor(vh * 0.45)) : 78;
+    return { x: 0, y: topInset, w: Math.max(200, vw - sideW), h: Math.max(180, vh - topInset) };
+  }
+  function viewCenter() {
+    const b = usableBox();
+    return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+  }
+
   /* ============================================================
      Vista: zoom, paneo, ajuste
      ============================================================ */
@@ -926,9 +1022,10 @@
   }
   function fitView() {
     const c = current();
-    const vw = viewport.clientWidth || 800, vh = viewport.clientHeight || 600;
+    const box = usableBox();
+    const vw = box.w, vh = box.h;
     if (!c.nodes.length) {
-      view = { x: vw / 2, y: vh / 2, k: 1 };
+      view = { x: box.x + vw / 2, y: box.y + vh / 2, k: 1 };
       applyView(); saveView(); return;
     }
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -938,21 +1035,22 @@
       minX = Math.min(minX, n.x); minY = Math.min(minY, n.y);
       maxX = Math.max(maxX, n.x + n.w); maxY = Math.max(maxY, n.y + h);
     });
-    const pad = 64;
+    const pad = window.innerWidth < 700 ? 34 : 54;
     const w = Math.max(maxX - minX, 120), h = Math.max(maxY - minY, 120);
     const k = clamp(Math.min((vw - pad * 2) / w, (vh - pad * 2) / h), 0.3, 1.1);
     view.k = k;
-    view.x = (vw - w * k) / 2 - minX * k;
-    view.y = (vh - h * k) / 2 - minY * k;
+    view.x = box.x + (vw - w * k) / 2 - minX * k;
+    view.y = box.y + (vh - h * k) / 2 - minY * k;
     applyView(); saveView();
   }
   function focusNode(id) {
     const n = nodeById(id);
     if (!n) return;
+    const box = usableBox();
     const k = Math.max(view.k, 0.9);
     view.k = k;
-    view.x = viewport.clientWidth / 2 - (n.x + n.w / 2) * k;
-    view.y = viewport.clientHeight / 2 - (n.y + 70) * k;
+    view.x = box.x + box.w / 2 - (n.x + n.w / 2) * k;
+    view.y = box.y + box.h / 2 - (n.y + 70) * k;
     applyView(); saveView();
     selectNode(id);
     showTab('pieza');
@@ -1205,6 +1303,7 @@
     if (isolateId) isolateId = id;
     if (changed) { editDirty = false; renderInspector(); }
     showTab('pieza');
+    openSideForEdit();
     paintSelection();
     applyDimming();
   }
@@ -1214,6 +1313,7 @@
     editDirty = false;
     renderInspector();
     showTab('pieza');
+    openSideForEdit();
     renderEdges();
     applyDimming();
   }
@@ -1527,6 +1627,7 @@
     sel = { kind: 'edge', id: e.id }; editDirty = false;
     renderAll();
     showTab('pieza');
+    openSideForEdit();
     saveSoon();
     toast('hilo tendido');
   }
@@ -1587,6 +1688,7 @@
     }
     renderAll();
     showTab('pieza');
+    openSideForEdit();
     saveSoon();
     const target = (cfg.fields.includes('title') && !focusBody) ? q('#n-title') : q('#n-body');
     if (target) setTimeout(() => { if (document.contains(target)) target.focus(); }, 0);
@@ -1595,8 +1697,9 @@
   function addAtCenter(type) {
     const cfg = TYPES[type];
     if (!cfg) return;
-    const wx = (viewport.clientWidth / 2 - view.x) / view.k;
-    const wy = (viewport.clientHeight / 2 - view.y) / view.k;
+    const ctr = viewCenter();
+    const wx = (ctr.x - view.x) / view.k;
+    const wy = (ctr.y - view.y) / view.k;
     const n = addNode(type, wx - cfg.w / 2, wy - 70);
     if (type === 'foto' && n) q('#n-img-file').click();
   }
@@ -1618,6 +1721,8 @@
     toast(isolateId ? 'viendo solo la red de esta pieza' : 'tablero completo');
   });
   qa('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  q('#btn-side').addEventListener('click', () => setSide(!app.classList.contains('side-open')));
+  q('#btn-side-close').addEventListener('click', () => setSide(false));
 
   /* ============================================================
      Paneo, zoom, doble clic, búsqueda
@@ -1669,9 +1774,9 @@
     saveView();
   }, { passive: false });
 
-  q('#btn-zoom-in').addEventListener('click', () => { zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1.2); saveView(); });
-  q('#btn-zoom-out').addEventListener('click', () => { zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1 / 1.2); saveView(); });
-  q('#btn-zoom-label').addEventListener('click', () => { zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1 / view.k); saveView(); });
+  q('#btn-zoom-in').addEventListener('click', () => { const c = viewCenter(); zoomAt(c.x, c.y, 1.2); saveView(); });
+  q('#btn-zoom-out').addEventListener('click', () => { const c = viewCenter(); zoomAt(c.x, c.y, 1 / 1.2); saveView(); });
+  q('#btn-zoom-label').addEventListener('click', () => { const c = viewCenter(); zoomAt(c.x, c.y, 1 / view.k); saveView(); });
   q('#btn-fit').addEventListener('click', fitView);
   q('#btn-undo').addEventListener('click', undo);
   q('#btn-redo').addEventListener('click', redo);
@@ -1783,14 +1888,30 @@
     const c = current();
     const nameInput = q('#case-name');
     if (document.activeElement !== nameInput) nameInput.value = c.name;
-    const select = q('#case-select');
-    select.innerHTML = '';
+    const chips = q('#case-chips');
+    chips.innerHTML = '';
     store.cases.forEach(x => {
-      const o = el('option', '', x.name || 'Caso sin título');
-      o.value = x.id;
-      select.append(o);
+      const b = el('button', 'case-chip');
+      b.type = 'button';
+      b.dataset.id = x.id;
+      b.setAttribute('aria-pressed', String(x.id === c.id));
+      b.title = (x.name || 'Caso sin título') + ' · ' + x.nodes.length + (x.nodes.length === 1 ? ' pieza' : ' piezas');
+      b.append(el('span', '', x.name || 'Caso sin título'), el('small', '', String(x.nodes.length)));
+      b.addEventListener('click', () => { if (x.id !== store.current) switchCase(x.id); });
+      chips.append(b);
     });
-    select.value = c.id;
+    const add = el('button', 'case-chip add', '+ Nuevo');
+    add.type = 'button';
+    add.title = 'Crear un caso nuevo';
+    add.addEventListener('click', createNewCase);
+    chips.append(add);
+    requestAnimationFrame(() => {
+      const act = chips.querySelector('[aria-pressed="true"]');
+      if (!act) return;
+      const cr = chips.getBoundingClientRect(), ar = act.getBoundingClientRect();
+      if (ar.left < cr.left) chips.scrollLeft -= (cr.left - ar.left + 8);
+      else if (ar.right > cr.right) chips.scrollLeft += (ar.right - cr.right + 8);
+    });
     q('#btn-bg-cork').setAttribute('aria-pressed', String(c.bg !== 'slate'));
     q('#btn-bg-slate').setAttribute('aria-pressed', String(c.bg === 'slate'));
     applyBg();
@@ -1830,8 +1951,12 @@
   q('#case-name').addEventListener('input', ev => {
     const c = current();
     c.name = ev.target.value.slice(0, 80);
-    const opt = Array.from(q('#case-select').options).find(o => o.value === c.id);
-    if (opt) opt.textContent = c.name || 'Caso sin título';
+    const chip = qa('#case-chips .case-chip').find(b => b.dataset.id === c.id);
+    if (chip) {
+      const label = chip.querySelector('span');
+      if (label) label.textContent = c.name || 'Caso sin título';
+      chip.title = (c.name || 'Caso sin título') + ' · ' + c.nodes.length + (c.nodes.length === 1 ? ' pieza' : ' piezas');
+    }
     saveSoon();
   });
   q('#case-name').addEventListener('blur', () => {
@@ -1843,17 +1968,17 @@
       saveSoon();
     }
   });
-  q('#case-select').addEventListener('change', ev => switchCase(ev.target.value));
 
-  q('#btn-new-case').addEventListener('click', () => {
+  function createNewCase() {
     const c = newBlankCase('Caso sin título', current().bg);
     store.cases.push(c);
     store.current = c.id;
     switchCase(c.id);
     showTab('caso');
-    setTimeout(() => { const inp = q('#case-name'); inp.focus(); inp.select(); }, 40);
+    setTimeout(() => { const inp = q('#case-name'); if (document.contains(inp)) { inp.focus(); inp.select(); } }, 40);
     toast('caso nuevo');
-  });
+  }
+  q('#btn-new-case').addEventListener('click', createNewCase);
   q('#btn-dup-case').addEventListener('click', () => {
     const c = current();
     const copy = cloneCase(c, (c.name || 'Caso') + ' (copia)');
@@ -2204,8 +2329,8 @@
     else if (key === 't') { ev.preventDefault(); addAtCenter('nota'); }
     else if (key === 'e') { ev.preventDefault(); addAtCenter('prueba'); }
     else if (key === 'h') { ev.preventDefault(); addAtCenter('hipotesis'); }
-    else if (ev.key === '+' || ev.key === '=') { ev.preventDefault(); zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1.2); saveView(); }
-    else if (ev.key === '-') { ev.preventDefault(); zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1 / 1.2); saveView(); }
+    else if (ev.key === '+' || ev.key === '=') { ev.preventDefault(); const c = viewCenter(); zoomAt(c.x, c.y, 1.2); saveView(); }
+    else if (ev.key === '-') { ev.preventDefault(); const c = viewCenter(); zoomAt(c.x, c.y, 1 / 1.2); saveView(); }
   });
 
   function renderAll() {
@@ -2222,6 +2347,7 @@
 
   function init() {
     loadStore();
+    setSide(sidePreferred(), false);
     const c = current();
     view = c.view ? { x: c.view.x, y: c.view.y, k: c.view.k } : { x: 0, y: 0, k: 1 };
     renderAll();
