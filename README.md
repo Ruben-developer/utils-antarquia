@@ -21,6 +21,7 @@ Un panal de hexágonos. Cada celda es una herramienta.
 | QR | Tres modos en una sola herramienta: **Acrata** (silueta Ⓐ dibujada con el tamaño de los módulos), **Imagen** (QR coloreado muestreando una foto) y **Sello** (medallón circular con trama, anillo y frases en arco). Los tres conservan la rejilla, usan corrección H, se verifican con jsQR y descargan PNG/SVG |
 | Grabado | Sube, arrastra o pega una imagen y queda como una ilustración de periódico de 1890: papel envejecido, tinta de imprenta, cinco paletas, «Otro papel», trama de líneas, cruzada o puntos, contorno y trazo irregular; compara con el original, copia la imagen, descarga el PNG o guárdala con clic derecho |
 | Mapa mental | Lienzo de ideas: nodos conceptuales, textos largos, preguntas y tareas, enlazados con etiquetas y flechas; varios mapas guardados, búsqueda, deshacer y exportación a JSON o Markdown |
+| Investigación | Tablero de corcho o pizarra para casos: fichas con nombre, cargo y retrato, recortes de prensa con texto largo, fotos, notas, pruebas e hipótesis; hilo rojo entre piezas, sellos de estado, cronología, pendientes, búsqueda, aislar la red de una pieza, deshacer, dossier Markdown y varios casos guardados en el navegador |
 | Futbolito | Pizarra de alineación de 6 o 7 por lado: fichas negras editables con número o sigla, banca de 6 nombres, flechas de movimiento, ataque y defensa, exportación a PNG, SVG o JSON |
 | Kanban | Varios tableros de tareas con columnas, arrastrar y soltar, prioridad, etiquetas, responsable, checklist, fecha y recordatorio; vistas de agenda y calendario, avisos en la página, exportación a JSON, Markdown e `.ics`. Todo se guarda en el navegador |
 | Trazo | Descifra lo que se escribe con lápiz (aire con la mano o el puntero, papel con OCR), teclado físico calibrado por 4 esquinas (permanencia o clics de sonido) o teclado QWERTY en pantalla (toque, permanencia o pinza), desde cámara o video; muestra mensaje, confianza, alternativas, idioma, layout, motivo del resultado, estadísticas, línea de tiempo y exportaciones TXT, Markdown y JSON. Todo local, con MediaPipe, Tesseract.js y una CNN propia incluidas en `assets/vendor/trazo/` |
@@ -56,6 +57,7 @@ Un panal de hexágonos. Cada celda es una herramienta.
     ├── qr-sello.html     # modo Sello (subpágina de qr.html)
     ├── grabado.html      # imagen → grabado de 1890 (canvas)
     ├── mapa-mental.html  # lienzo de nodos y vínculos
+    ├── investigacion.html # tablero de casos con lana roja, cronología e hipótesis
     ├── futbolito.html    # pizarra de alineación
     ├── kanban.html       # tableros de tareas, agenda y calendario
     └── trazo.html        # descifra lápiz, teclado físico o pantalla (local)
